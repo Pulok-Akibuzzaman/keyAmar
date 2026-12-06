@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Stage = Join-Path $Root "dist\keyMy-Portable-0.1.0-x64"
-$ZipPath = Join-Path $Root "dist\keyMy-Portable-0.1.0-x64.zip"
+$Stage = Join-Path $Root "dist\keyAmar-Portable-0.1.0-x64"
+$ZipPath = Join-Path $Root "dist\keyAmar-Portable-0.1.0-x64.zip"
 
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 Copy-Item (Join-Path $Root "target\release\keymy-portable.exe") $Stage
@@ -11,7 +11,7 @@ Copy-Item (Join-Path $Root "LICENSE-MIT") $Stage
 Copy-Item (Join-Path $Root "LICENSE-APACHE") $Stage
 
 @"
-keyMy Portable (Zero-Install USB Edition)
+keyAmar Portable (Zero-Install USB Edition)
 =============================================
 - Run keymy-portable.exe directly from any folder or USB drive.
 - Writes ZERO Windows Registry keys and requires NO administrator privileges.

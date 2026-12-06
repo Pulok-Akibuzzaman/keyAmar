@@ -128,7 +128,7 @@ pub struct KeyAction {
     pub selected_index: usize,
     /// Auxiliary preview text (raw Roman buffer in phonetic mode) for IBus/host preview popups.
     pub auxiliary: String,
-    /// `true` if keyMy consumed the keystroke; `false` if the host should handle it.
+    /// `true` if keyAmar consumed the keystroke; `false` if the host should handle it.
     pub consumed: bool,
 }
 

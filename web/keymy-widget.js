@@ -1,5 +1,5 @@
 /**
- * keyMy Web Widget (100% Offline WASM + Virtual Keyboard)
+ * keyAmar Web Widget (100% Offline WASM + Virtual Keyboard)
  * Zero runtime network calls — operates strictly offline in WebAssembly.
  */
 

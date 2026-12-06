@@ -1,8 +1,8 @@
-# keyMy — Architecture & Complete Implementation Guide
+# keyAmar — Architecture & Complete Implementation Guide
 
 ## 1. Executive Summary
 
-keyMy is an open-source, cross-platform, privacy-first Bangla (Bengali) keyboard suite built around a single shared Rust core (`keymy-core`) targeting **Windows (TSF IME + Portable)**, **Linux (IBus + Fcitx5)**, **Android (JNI + Kotlin `InputMethodService`)**, and **Web (WebAssembly + Vanilla JS)**.
+keyAmar is an open-source, cross-platform, privacy-first Bangla (Bengali) keyboard suite built around a single shared Rust core (`keymy-core`) targeting **Windows (TSF IME + Portable)**, **Linux (IBus + Fcitx5)**, **Android (JNI + Kotlin `InputMethodService`)**, and **Web (WebAssembly + Vanilla JS)**.
 
 Its defining invariant is **strict offline privacy**: zero telemetry, zero analytics, zero crash reporting, zero keystroke logging, and zero runtime network connections on every platform. All phonetic rules (`layouts/avro-phonetic.json`), fixed keyboard layouts (`layouts/*.toml`), and frequency-ranked word suggestions (`dictionary/bangla_words.tsv`) are embedded locally into the compiled artifacts and audited automatically in CI via `cargo-deny`, `aapt dump permissions`, `dumpbin`, and strict browser CSP policies.
 

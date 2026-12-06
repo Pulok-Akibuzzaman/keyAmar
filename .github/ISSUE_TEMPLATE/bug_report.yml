@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in keyMy (typing rule, conjunct rendering, or platform wrapper)
+description: Report a bug in keyAmar (typing rule, conjunct rendering, or platform wrapper)
 title: "[Bug]: "
 labels: ["bug"]
 body:

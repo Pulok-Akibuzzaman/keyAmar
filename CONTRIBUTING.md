@@ -1,4 +1,4 @@
-# Contributing to keyMy
+# Contributing to keyAmar
 
 Thank you for helping build a free, open-source, privacy-first Bangla keyboard suite across Windows, Linux, Android, and the Web.
 

@@ -1,5 +1,5 @@
 [Unit]
-Description=keyMy Offline IBus Engine Daemon
+Description=keyAmar Offline IBus Engine Daemon
 After=graphical-session.target
 PartOf=graphical-session.target
 

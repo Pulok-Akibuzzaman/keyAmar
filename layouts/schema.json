@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Pulok-Akibuzzaman/keyMy/layouts/schema.json",
-  "title": "keyMy Fixed Keyboard Layout Schema",
+  "$id": "https://github.com/Pulok-Akibuzzaman/keyAmar/layouts/schema.json",
+  "title": "keyAmar Fixed Keyboard Layout Schema",
   "description": "Schema for fixed Bangla keyboard layouts (Bijoy Classic, Probhat, National/Jatiya, and user custom layouts).",
   "type": "object",
   "required": ["id", "name", "version", "kind", "kar_reordering", "normal"],

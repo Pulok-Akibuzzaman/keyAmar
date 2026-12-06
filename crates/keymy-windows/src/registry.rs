@@ -14,7 +14,7 @@ use windows::Win32::UI::TextServices::{
 };
 
 const BANGLA_BD_LANGID: u16 = 0x0845;
-const PROFILE_DISPLAY_NAME: &str = "keyMy (Offline Bangla IME)";
+const PROFILE_DISPLAY_NAME: &str = "keyAmar (Offline Bangla IME)";
 
 pub fn register_ime(hmodule: HMODULE) -> Result<()> {
     let mut buf = [0u16; 260];

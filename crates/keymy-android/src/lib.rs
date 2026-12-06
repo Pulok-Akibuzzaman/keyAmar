@@ -21,9 +21,9 @@ fn session_mutex() -> &'static Mutex<KeyMySession> {
         android_logger::init_once(
             android_logger::Config::default()
                 .with_max_level(log::LevelFilter::Warn)
-                .with_tag("keyMyRust"),
+                .with_tag("keyAmarRust"),
         );
-        Mutex::new(KeyMySession::new().expect("bundled keyMy core valid"))
+        Mutex::new(KeyMySession::new().expect("bundled keyAmar core valid"))
     })
 }
 

@@ -25,5 +25,5 @@ dumpbin /IMPORTS target\release\keymy_windows.dll | findstr /I "ws2_32 winhttp w
 ## Installer & Portable Packaging
 
 - **NSIS**: `makensis installer\windows\keymy.nsi`
-- **WiX v4**: `wix build installer\windows\keymy.wxs -o keyMy-0.1.0-x64.msi`
+- **WiX v4**: `wix build installer\windows\keymy.wxs -o keyAmar-0.1.0-x64.msi`
 - **Portable Zip**: `pwsh -File installer\windows\build-portable.ps1`

@@ -109,7 +109,7 @@ impl CandidateWindow {
     /// Convenience helper when only candidate strings are provided (e.g. TSF fallback).
     #[allow(dead_code)]
     pub fn update_candidates(&mut self, items: &[String]) {
-        self.update_preview("", "keyMy", items, 0);
+        self.update_preview("", "keyAmar", items, 0);
     }
 
     pub fn hide(&mut self) {
@@ -144,7 +144,7 @@ impl CandidateWindow {
             if let Ok(hwnd) = CreateWindowExW(
                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 POPUP_CLASS_NAME,
-                w!("keyMy Candidates"),
+                w!("keyAmar Candidates"),
                 WS_POPUP | WS_BORDER,
                 100,
                 100,
@@ -301,7 +301,7 @@ unsafe extern "system" fn candidate_wnd_proc(
             SetTextColor(hdc, muted);
 
             let header_label = if st.auxiliary.is_empty() {
-                format!("keyMy • {}", st.layout_badge)
+                format!("keyAmar • {}", st.layout_badge)
             } else {
                 format!("{}  [{}]", st.auxiliary, st.layout_badge)
             };

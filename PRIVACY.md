@@ -1,17 +1,17 @@
-# keyMy Privacy Policy & Audit Commitment
+# keyAmar Privacy Policy & Audit Commitment
 
 **Effective Date:** 2026-12-06  
-**Applies To:** All keyMy components — `keymy-core`, Windows IME (`keymy-windows`), Linux IBus (`keymy-linux-ibus`), Linux Fcitx5 (`keymy-linux-fcitx5`), Android APK (`keymy-android`), and Web/WASM Widget (`keymy-web`).
+**Applies To:** All keyAmar components — `keymy-core`, Windows IME (`keymy-windows`), Linux IBus (`keymy-linux-ibus`), Linux Fcitx5 (`keymy-linux-fcitx5`), Android APK (`keymy-android`), and Web/WASM Widget (`keymy-web`).
 
 ---
 
 ## 1. Zero Data Collection Guarantee
 
-keyMy is engineered from the ground up as a **100% offline, zero-telemetry input method**.
+keyAmar is engineered from the ground up as a **100% offline, zero-telemetry input method**.
 
 1. **No keystroke logging or transmission:** Keystrokes you type are processed strictly in volatile memory (RAM) on your own device to compute Bangla characters and word suggestions. Keystrokes are never written to remote servers and never logged to disk for analytics.
-2. **No user identifiers:** keyMy never generates, reads, or transmits device IDs, advertising IDs, MAC addresses, IP addresses, or user accounts.
-3. **No analytics, telemetry, or crash reporting:** keyMy contains zero analytics SDKs, zero crash reporters (no Firebase, no Crashlytics, no Sentry, no Windows Error Reporting uploaders), and zero usage statistics counters.
+2. **No user identifiers:** keyAmar never generates, reads, or transmits device IDs, advertising IDs, MAC addresses, IP addresses, or user accounts.
+3. **No analytics, telemetry, or crash reporting:** keyAmar contains zero analytics SDKs, zero crash reporters (no Firebase, no Crashlytics, no Sentry, no Windows Error Reporting uploaders), and zero usage statistics counters.
 4. **No runtime network activity:**
    - **Core Engine (`keymy-core`):** Contains compile-time `PrivacyGuard` checks and zero networking code.
    - **Windows IME:** Makes zero WinHTTP/WinINet/WinSock calls, performs zero auto-update checks, and registers zero telemetry keys.
@@ -52,4 +52,4 @@ Anyone can independently audit this privacy guarantee:
 
 ## 3. Contact & Security Disclosures
 
-If you discover any dependency, build script, or code path that compromises this offline-only guarantee, please open an issue immediately in this repository (`https://github.com/Pulok-Akibuzzaman/keyMy/issues`).
+If you discover any dependency, build script, or code path that compromises this offline-only guarantee, please open an issue immediately in this repository (`https://github.com/Pulok-Akibuzzaman/keyAmar/issues`).

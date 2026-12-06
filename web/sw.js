@@ -1,8 +1,8 @@
-// keyMy Offline Service Worker
+// keyAmar Offline Service Worker
 // Caches ONLY local same-origin widget assets and the WASM binary.
 // Zero third-party origins, zero background sync, zero analytics.
 
-const CACHE_NAME = "keymy-offline-v8";
+const CACHE_NAME = "keymy-offline-v9";
 const LOCAL_ASSETS = [
   "./",
   "./icon.png",

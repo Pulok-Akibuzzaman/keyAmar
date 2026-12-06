@@ -6,15 +6,15 @@
 
 #[cfg(not(feature = "offline-only"))]
 compile_error!(
-    "keyMy privacy violation: `offline-only` feature must remain enabled in keymy-core."
+    "keyAmar privacy violation: `offline-only` feature must remain enabled in keymy-core."
 );
 
 #[cfg(any(feature = "network", feature = "telemetry", feature = "analytics"))]
 compile_error!(
-    "keyMy privacy violation: network, telemetry, or analytics features are strictly forbidden."
+    "keyAmar privacy violation: network, telemetry, or analytics features are strictly forbidden."
 );
 
-/// Auditable privacy manifest embedded into every keyMy binary.
+/// Auditable privacy manifest embedded into every keyAmar binary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PrivacyManifest {
     pub offline_only: bool,

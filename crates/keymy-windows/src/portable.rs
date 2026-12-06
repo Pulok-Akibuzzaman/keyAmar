@@ -39,12 +39,12 @@ fn main() {
 
     #[cfg(not(windows))]
     {
-        let mut session = KeyMySession::new().expect("failed to initialize bundled keyMy core");
+        let mut session = KeyMySession::new().expect("failed to initialize bundled keyAmar core");
         for ch in ["a", "m", "i"] {
             let _ = session.process_key(ch, KeyModifiers::default());
         }
         println!(
-            "keyMy Portable v{} | Offline: {} | Zero Telemetry: {} | Sample: {}",
+            "keyAmar Portable v{} | Offline: {} | Zero Telemetry: {} | Sample: {}",
             env!("CARGO_PKG_VERSION"),
             PrivacyGuard::manifest().offline_only,
             PrivacyGuard::manifest().zero_telemetry,
@@ -76,7 +76,7 @@ fn handle_cli_args(args: &[String]) -> bool {
         return true;
     }
     if args.iter().any(|a| a == "--check") {
-        let mut session = KeyMySession::new().expect("failed to initialize bundled keyMy core");
+        let mut session = KeyMySession::new().expect("failed to initialize bundled keyAmar core");
         for ch in ["a", "m", "i"] {
             let _ = session.process_key(ch, KeyModifiers::default());
         }
@@ -270,7 +270,7 @@ mod win_portable {
 
             let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(low_level_keyboard_proc), None, 0).ok();
 
-            let session = KeyMySession::new().expect("bundled keyMy core valid");
+            let session = KeyMySession::new().expect("bundled keyAmar core valid");
             STATE.with(|cell| {
                 *cell.borrow_mut() = Some(PortableState {
                     session,
@@ -318,9 +318,9 @@ mod win_portable {
     fn build_tip(bangla_active: bool, layout_id: &str) -> [u16; 128] {
         let mut tip = [0u16; 128];
         let text = if bangla_active {
-            format!("keyMy Portable [Bangla: {layout_id}] — F12 to switch")
+            format!("keyAmar Portable [Bangla: {layout_id}] — F12 to switch")
         } else {
-            "keyMy Portable [English] — F12 for Bangla".to_string()
+            "keyAmar Portable [English] — F12 for Bangla".to_string()
         };
         for (dst, src) in tip.iter_mut().zip(text.encode_utf16().take(127)) {
             *dst = src;

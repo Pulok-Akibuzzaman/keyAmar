@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installs the keyMy IBus engine either system-wide (sudo) or user-local.
+# Installs the keyAmar IBus engine either system-wide (sudo) or user-local.
 PREFIX="${PREFIX:-/usr}"
 LIBEXEC_DIR="${PREFIX}/libexec"
 COMPONENT_DIR="${PREFIX}/share/ibus/component"
@@ -19,4 +19,4 @@ if command -v ibus >/dev/null 2>&1 && [ -z "${DESTDIR:-}" ]; then
     ibus restart || true
 fi
 
-echo "keyMy IBus installed to ${LIBEXEC_DIR}/keymy-ibus"
+echo "keyAmar IBus installed to ${LIBEXEC_DIR}/keymy-ibus"

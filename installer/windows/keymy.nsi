@@ -1,4 +1,4 @@
-; keyMy Windows TSF IME Installer (NSIS)
+; keyAmar Windows TSF IME Installer (NSIS)
 ; Zero telemetry, zero auto-update tasks, 100% offline.
 
 !include "MUI2.nsh"
@@ -7,8 +7,8 @@
 !define MUI_UNICON "..\..\assets\keyamar-icon.ico"
 
 Name "keyAmar — Bangla Vasha (Offline Bangla IME)"
-OutFile "keyMy-Setup-0.1.0-x64.exe"
-InstallDir "$PROGRAMFILES64\keyMy"
+OutFile "keyAmar-Setup-0.1.0-x64.exe"
+InstallDir "$PROGRAMFILES64\keyAmar"
 RequestExecutionLevel admin
 
 !insertmacro MUI_PAGE_WELCOME
@@ -22,7 +22,7 @@ RequestExecutionLevel admin
 
 !insertmacro MUI_LANGUAGE "English"
 
-Section "keyMy TSF IME" SecMain
+Section "keyAmar TSF IME" SecMain
     SetOutPath "$INSTDIR"
     File "..\..\target\release\keymy_windows.dll"
     File "..\..\target\release\keymy-portable.exe"
@@ -34,9 +34,9 @@ Section "keyMy TSF IME" SecMain
     ExecWait '"$SYSDIR\regsvr32.exe" /s "$INSTDIR\keymy_windows.dll"'
 
     WriteUninstaller "$INSTDIR\Uninstall.exe"
-    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\keyMy" "DisplayName" "keyMy (Offline Bangla IME)"
-    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\keyMy" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\keyMy" "Publisher" "keyMy Open Source"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\keyAmar" "DisplayName" "keyAmar (Offline Bangla IME)"
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\keyAmar" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+    WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\keyAmar" "Publisher" "keyAmar Open Source"
 SectionEnd
 
 Section "Uninstall"
@@ -48,5 +48,5 @@ Section "Uninstall"
     Delete "$INSTDIR\LICENSE-APACHE"
     Delete "$INSTDIR\Uninstall.exe"
     RMDir "$INSTDIR"
-    DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\keyMy"
+    DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\keyAmar"
 SectionEnd

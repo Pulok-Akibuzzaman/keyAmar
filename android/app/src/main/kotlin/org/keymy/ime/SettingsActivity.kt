@@ -33,7 +33,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         val enableBtn = Button(this).apply {
-            text = "Enable keyMy in Android Keyboard Settings"
+            text = "Enable keyAmar in Android Keyboard Settings"
             setOnClickListener {
                 startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
             }

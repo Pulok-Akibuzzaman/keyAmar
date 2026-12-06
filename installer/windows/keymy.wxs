@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package
-    Name="keyMy (Offline Bangla IME)"
-    Manufacturer="keyMy Contributors"
+    Name="keyAmar (Offline Bangla IME)"
+    Manufacturer="keyAmar Contributors"
     Version="0.1.0"
     UpgradeCode="9B7E21D0-44A2-4B9C-89D1-7D0B1A4E1099">
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of keyMy is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of keyAmar is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="keyMy">
+      <Directory Id="INSTALLFOLDER" Name="keyAmar">
         <Component Id="MainFiles" Guid="9B7E21D0-44A2-4B9C-89D1-7D0B1A4E1010">
           <File Id="TsfDll" Source="..\..\target\release\keymy_windows.dll" KeyPath="yes" />
           <File Id="PortableExe" Source="..\..\target\release\keymy-portable.exe" />

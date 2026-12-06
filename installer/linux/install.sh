@@ -28,4 +28,4 @@ if [ "$MODE" = "user" ]; then
         linux/ibus/keymy-ibus.service > "${HOME}/.config/systemd/user/keymy-ibus.service"
 fi
 
-echo "keyMy installed (${MODE} mode). Restart IBus via: ibus restart"
+echo "keyAmar installed (${MODE} mode). Restart IBus via: ibus restart"

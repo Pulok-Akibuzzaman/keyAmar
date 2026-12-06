@@ -51,5 +51,5 @@ jobs:
           name: keymy-windows-x64
           path: |
             target/release/keymy_windows.dll
-            dist/keyMy-Portable-*-x64.zip
-            installer/windows/keyMy-Setup-*.exe
+            dist/keyAmar-Portable-*-x64.zip
+            installer/windows/keyAmar-Setup-*.exe

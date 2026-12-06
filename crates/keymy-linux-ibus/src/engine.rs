@@ -63,7 +63,7 @@ pub struct KeyMyIBusEngine {
 impl KeyMyIBusEngine {
     pub fn new(engine_name: &str) -> Self {
         let settings = load_settings();
-        let mut session = KeyMySession::new().expect("bundled keyMy core valid");
+        let mut session = KeyMySession::new().expect("bundled keyAmar core valid");
         let layout_id = match engine_name {
             "keymy-bijoy" => "bijoy-classic",
             "keymy-probhat" => "probhat",
@@ -132,7 +132,7 @@ impl KeyMyIBusEngine {
                 "menu.layout",
                 "Input Layout",
                 mode_symbol,
-                "Switch active keyMy keyboard layout",
+                "Switch active keyAmar keyboard layout",
                 layout_items,
             ),
             IBusPropertySpec::toggle(

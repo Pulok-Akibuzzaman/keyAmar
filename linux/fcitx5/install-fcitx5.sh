@@ -9,4 +9,4 @@ cmake -S linux/fcitx5 -B build/fcitx5 -DCMAKE_INSTALL_PREFIX="${PREFIX}"
 cmake --build build/fcitx5 -j"$(nproc)"
 cmake --install build/fcitx5
 
-echo "keyMy Fcitx5 addon installed under ${PREFIX}"
+echo "keyAmar Fcitx5 addon installed under ${PREFIX}"

@@ -52,8 +52,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path release-win | Out-Null
           Copy-Item target\release\keymy_windows.dll release-win\
-          Copy-Item dist\keyMy-Portable-*-x64.zip release-win\
-          Copy-Item installer\windows\keyMy-Setup-*.exe release-win\
+          Copy-Item dist\keyAmar-Portable-*-x64.zip release-win\
+          Copy-Item installer\windows\keyAmar-Setup-*.exe release-win\
 
       - uses: actions/upload-artifact@v4
         with:
