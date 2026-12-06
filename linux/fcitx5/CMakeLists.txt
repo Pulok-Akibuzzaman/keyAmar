@@ -5,7 +5,13 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Fcitx5Core REQUIRED)
-include(Fcitx5Utils)
+include(GNUInstallDirs)
+if(NOT DEFINED FCITX_INSTALL_ADDONDIR)
+    set(FCITX_INSTALL_ADDONDIR "${CMAKE_INSTALL_LIBDIR}/fcitx5")
+endif()
+if(NOT DEFINED FCITX_INSTALL_PKGDATADIR)
+    set(FCITX_INSTALL_PKGDATADIR "${CMAKE_INSTALL_DATADIR}/fcitx5")
+endif()
 
 set(RUST_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../target/release/libkeymy_fcitx5.a"
     CACHE FILEPATH "Path to compiled libkeymy_fcitx5.a")

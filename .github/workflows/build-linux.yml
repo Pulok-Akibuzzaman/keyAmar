@@ -1,6 +1,8 @@
 name: Build Linux Packages (IBus, Fcitx5, DEB, RPM, AUR)
 
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
@@ -16,7 +18,7 @@ jobs:
       - name: Install Linux IME & packaging toolchains
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake g++ libfcitx5core-dev pkg-config
+          sudo apt-get install -y cmake g++ libfcitx5core-dev libfcitx5utils-dev libfcitx5config-dev pkg-config
 
       - name: Build IBus & Fcitx5 Rust targets
         run: |
@@ -33,9 +35,17 @@ jobs:
           mkdir -p dist
           cargo deb -p keymy-linux-ibus --no-build --output dist/
 
-      - name: Package AUR PKGBUILD & Flatpak manifest artifact
+      - name: Package portable Linux tarball & distro manifests
         run: |
-          mkdir -p dist/packaging
+          mkdir -p dist/linux-bundle/bin dist/linux-bundle/lib dist/linux-bundle/fcitx5 dist/linux-bundle/ibus dist/packaging
+          cp target/release/keymy-ibus dist/linux-bundle/bin/
+          cp target/release/libkeymy_fcitx5.so dist/linux-bundle/lib/
+          cp build/fcitx5/keymy.so dist/linux-bundle/fcitx5/
+          cp linux/fcitx5/keymy-addon.conf linux/fcitx5/install-fcitx5.sh dist/linux-bundle/fcitx5/
+          cp linux/ibus/keymy.xml linux/ibus/keymy-ibus.service linux/ibus/install-ibus.sh dist/linux-bundle/ibus/
+          cp linux/keymy-settings.desktop PRIVACY.md LICENSE-MIT LICENSE-APACHE dist/linux-bundle/
+          tar -czf dist/keymy-linux-x86_64.tar.gz -C dist/linux-bundle .
+          rm -rf dist/linux-bundle
           cp linux/packaging/aur/PKGBUILD dist/packaging/
           cp linux/packaging/rpm/keymy.spec dist/packaging/
           cp linux/packaging/flatpak/org.keymy.KeyMy.yml dist/packaging/

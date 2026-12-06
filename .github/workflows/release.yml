@@ -8,25 +8,134 @@ permissions:
   contents: write
 
 jobs:
+  build-windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build Windows TSF DLL & Portable EXE
+        run: cargo build --release -p keymy-windows
+
+      - name: Privacy Binary Audit (Verify NO WinSock/WinHTTP/WinINet imports)
+        shell: cmd
+        run: |
+          if not exist target\release\keymy_windows.dll exit /b 1
+          dumpbin /IMPORTS target\release\keymy_windows.dll > "%TEMP%\keymy_imports.txt"
+          if errorlevel 1 exit /b 1
+          findstr /I "ws2_32 winhttp wininet" "%TEMP%\keymy_imports.txt" >nul
+          if %errorlevel% equ 0 (
+            echo PRIVACY AUDIT FAILED: network DLL import detected
+            exit /b 1
+          )
+          echo OK: zero network DLL imports
+          exit /b 0
+
+      - name: Build Portable USB Zip
+        shell: pwsh
+        run: ./installer/windows/build-portable.ps1
+
+      - name: Build NSIS Installer
+        shell: pwsh
+        run: |
+          choco install nsis -y
+          $makensis = (Get-Command makensis -ErrorAction SilentlyContinue)?.Source
+          if (-not $makensis) { $makensis = "C:\Program Files (x86)\NSIS\makensis.exe" }
+          & $makensis installer/windows/keymy.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage Windows release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-win | Out-Null
+          Copy-Item target\release\keymy_windows.dll release-win\
+          Copy-Item dist\keyMy-Portable-*-x64.zip release-win\
+          Copy-Item installer\windows\keyMy-Setup-*.exe release-win\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release-win/
+
+  build-linux-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deb
+
+      - name: Install Linux IME & packaging toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libfcitx5core-dev libfcitx5utils-dev libfcitx5config-dev pkg-config
+
+      - name: Build IBus & Fcitx5 Rust targets
+        run: |
+          cargo build --release -p keymy-linux-ibus
+          cargo build --release -p keymy-linux-fcitx5
+
+      - name: Build Fcitx5 C++ Addon Shim
+        run: |
+          cmake -S linux/fcitx5 -B build/fcitx5 -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build/fcitx5 -j"$(nproc)"
+
+      - name: Stage Linux release assets
+        run: |
+          mkdir -p release-linux dist/linux-bundle/bin dist/linux-bundle/lib dist/linux-bundle/fcitx5 dist/linux-bundle/ibus
+          cargo deb -p keymy-linux-ibus --no-build --output release-linux/
+          cp target/release/keymy-ibus dist/linux-bundle/bin/
+          cp target/release/libkeymy_fcitx5.so dist/linux-bundle/lib/
+          cp build/fcitx5/keymy.so dist/linux-bundle/fcitx5/
+          cp linux/fcitx5/keymy-addon.conf linux/fcitx5/install-fcitx5.sh dist/linux-bundle/fcitx5/
+          cp linux/ibus/keymy.xml linux/ibus/keymy-ibus.service linux/ibus/install-ibus.sh dist/linux-bundle/ibus/
+          cp linux/keymy-settings.desktop PRIVACY.md LICENSE-MIT LICENSE-APACHE dist/linux-bundle/
+          tar -czf "release-linux/keymy-linux-${{ github.ref_name }}-x86_64.tar.gz" -C dist/linux-bundle .
+          cp linux/packaging/aur/PKGBUILD release-linux/
+          cp linux/packaging/rpm/keymy.spec release-linux/
+          cp linux/packaging/flatpak/org.keymy.KeyMy.yml release-linux/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: release-linux/
+
   release:
     runs-on: ubuntu-latest
-    needs: []
+    needs: [build-windows-release, build-linux-release]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: taiki-e/install-action@v2
         with:
-          command: check bans licenses sources
-      - name: Package source layouts & dictionary checksums
+          tool: cargo-deny
+      - name: Run cargo-deny privacy audit
+        run: |
+          cargo generate-lockfile
+          cargo deny check bans licenses sources
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: release-assets/
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-linux
+          path: release-assets/
+      - name: Package source layouts, dictionary & SHA256 checksums
         run: |
           mkdir -p release-assets
           tar -czf release-assets/keymy-layouts-and-dict-${{ github.ref_name }}.tar.gz layouts/ dictionary/ PRIVACY.md
+          cp PRIVACY.md release-assets/
+          (cd release-assets && sha256sum * > SHA256SUMS.txt)
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            release-assets/*
-            PRIVACY.md
+          name: "keyAmar ${{ github.ref_name }} (Bangla Vasha)"
+          files: release-assets/*
           generate_release_notes: true

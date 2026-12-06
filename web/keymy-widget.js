@@ -86,10 +86,28 @@ export const KeyMy = {
       }
     });
 
+    el.addEventListener("cut", () => {
+      if (engine) engine.reset();
+      preeditStart = null;
+      preeditLen = 0;
+      renderSuggestionBar([]);
+    });
+
+    el.addEventListener("paste", () => {
+      if (engine) engine.reset();
+      preeditStart = null;
+      preeditLen = 0;
+      renderSuggestionBar([]);
+    });
+
     el.addEventListener("keydown", (ev) => {
       if (!engine || el.readOnly || el.disabled || ev.ctrlKey || ev.metaKey || (ev.altKey && !ev.getModifierState("AltGraph"))) {
         return;
       }
+
+      const selStart = el.selectionStart ?? 0;
+      const selEnd = el.selectionEnd ?? 0;
+      const hasSelection = selStart !== selEnd;
 
       if (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "Home" || ev.key === "End" || ev.key === "Tab") {
         if (preeditStart !== null) {
@@ -101,7 +119,23 @@ export const KeyMy = {
         return;
       }
 
-      if (ev.key === "Backspace") {
+      if (ev.key === "Backspace" || ev.key === "Delete") {
+        if (hasSelection) {
+          engine.reset();
+          preeditStart = null;
+          preeditLen = 0;
+          renderSuggestionBar([]);
+          return;
+        }
+        if (ev.key === "Delete") {
+          if (preeditStart !== null) {
+            const flushed = engine.commit();
+            if (flushed) replacePreedit(el, flushed, true);
+            else this.reset();
+            renderSuggestionBar([]);
+          }
+          return;
+        }
         const res = engine.backspace();
         if (res.consumed) {
           ev.preventDefault();
@@ -127,9 +161,20 @@ export const KeyMy = {
       }
 
       if (ev.key.length === 1) {
+        if (hasSelection) {
+          engine.reset();
+          preeditStart = null;
+          preeditLen = 0;
+          renderSuggestionBar([]);
+        }
         const res = engine.processKey(ev.key, ev.shiftKey, ev.ctrlKey, ev.altKey);
         if (!res.consumed) return;
         ev.preventDefault();
+        if (hasSelection) {
+          const v = el.value;
+          el.value = v.slice(0, selStart) + v.slice(selEnd);
+          el.setSelectionRange(selStart, selStart);
+        }
         if (res.commit) {
           replacePreedit(el, res.commit, true);
           renderSuggestionBar([]);
@@ -161,6 +206,7 @@ function replacePreedit(el, text, finalize) {
   } else {
     preeditLen = text.length;
   }
+  el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function pushLocalClipboard(item) {

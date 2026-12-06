@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:;" />
-  <title>keyAmar — Bangla Vasha | Offline Bangla Keyboard</title>
+  <title>keyAmar — Bangla Vasha | Offline Bangla Keyboard &amp; Speed Arena</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="icon" type="image/x-icon" href="./favicon.ico" />
   <link rel="stylesheet" href="./keymy-widget.css" />
@@ -14,7 +14,7 @@
   <main class="bk-demo-container">
     <header class="bk-demo-header">
       <div class="bk-brand-row">
-        <img class="bk-brand-logo" src="./icon.png" alt="keyAmar icon" width="48" height="48" />
+        <img class="bk-brand-logo" src="./icon.png" alt="keyAmar icon" width="52" height="52" />
         <div class="bk-brand-titles">
           <h1>keyAmar</h1>
           <span class="bk-slogan">Bangla Vasha • বাংলা ভাষা</span>
@@ -25,9 +25,12 @@
         Try the real Rust + WebAssembly Bangla engine directly in your browser before installing.
         Every keystroke runs locally—zero network calls, zero telemetry.
       </p>
+      <p class="bk-quote-banner">
+        “আপনার প্রতিটি বাংলা শব্দে বেঁচে থাকুক আমাদের ভাষা — লিখুন দ্রুত, নির্ভয়ে, সম্পূর্ণ ব্যক্তিগতভাবে।”
+      </p>
     </header>
 
-    <section class="bk-card">
+    <section class="bk-card bk-editor-card">
       <div class="bk-controls">
         <div class="bk-control-group">
           <label for="bk-layout-select">Layout</label>
@@ -38,7 +41,9 @@
             <option value="national-jatiya">National (Jatiya)</option>
           </select>
         </div>
-        <button id="bk-theme-toggle" type="button" class="bk-btn">Toggle Dark / Light</button>
+        <div class="bk-control-group">
+          <button id="bk-theme-toggle" type="button" class="bk-btn">Toggle Dark / Light</button>
+        </div>
       </div>
 
       <div class="bk-chips" aria-label="Quick phonetic examples">
@@ -46,14 +51,92 @@
         <button type="button" class="bk-chip" data-sample="ami">ami → আমি</button>
         <button type="button" class="bk-chip" data-sample="bangla">bangla → বাংলা</button>
         <button type="button" class="bk-chip" data-sample="kShoma">kShoma → ক্ষমা</button>
+        <button type="button" class="bk-chip" data-sample="desher">desher → দেশের</button>
         <button type="button" class="bk-chip" data-sample="amar sOnar bangla">amar sOnar bangla</button>
       </div>
 
-      <label for="bk-input" class="bk-label">Single-line Input</label>
-      <input id="bk-input" type="text" data-keymy="true" placeholder="Type 'ami' -> আমি" />
+      <label for="bk-input" class="bk-label">Quick Single-line Input</label>
+      <input id="bk-input" type="text" data-keymy="true" placeholder="Type 'ami' -> আমি (or press Ctrl+A then Backspace to clear)" />
 
-      <label for="bk-textarea" class="bk-label">Multiline Editor</label>
-      <textarea id="bk-textarea" rows="5" data-keymy="true" placeholder="Type 'ami banglay gan gai'..."></textarea>
+      <div class="bk-editor-header">
+        <label for="bk-textarea" class="bk-label">Bangla Writing Workspace</label>
+        <div class="bk-editor-actions">
+          <button id="bk-select-all-btn" type="button" class="bk-btn bk-btn-sm">Select All</button>
+          <button id="bk-copy-btn" type="button" class="bk-btn bk-btn-sm">Copy</button>
+          <button id="bk-clear-btn" type="button" class="bk-btn bk-btn-sm bk-btn-danger">Clear All</button>
+        </div>
+      </div>
+      <textarea id="bk-textarea" class="bk-textarea-large" rows="8" data-keymy="true"
+                placeholder="এখানে বাংলা লিখুন... যেমন: 'amar sOnar bangla ami tOmay bhalobashi' — অথবা Ctrl+A চেপে Backspace/Delete দিয়ে সব মুছে ফেলুন।"></textarea>
+      <div class="bk-editor-meta">
+        <span id="bk-editor-stats" class="bk-muted">Words: 0 • Characters: 0 • Bangla chars: 0</span>
+        <span id="bk-copy-feedback" class="bk-muted">Tip: Ctrl+A + Backspace/Delete deletes everything cleanly</span>
+      </div>
+    </section>
+
+    <section class="bk-card bk-arena-card" id="bk-speed-arena">
+      <div class="bk-arena-top">
+        <div>
+          <h2>Bangla Typing Speed Arena <span class="bk-tag">Practice Mode</span></h2>
+          <p class="bk-muted">Test your Bangla typing speed &amp; accuracy live with keyAmar (Monkeytype-style).</p>
+        </div>
+        <div class="bk-mode-pills" role="group" aria-label="Typing test duration">
+          <button type="button" class="bk-pill" data-duration="15">15s</button>
+          <button type="button" class="bk-pill bk-pill-active" data-duration="30">30s</button>
+          <button type="button" class="bk-pill" data-duration="60">60s</button>
+          <button type="button" class="bk-pill" data-duration="0">Sentence</button>
+        </div>
+      </div>
+
+      <div class="bk-arena-toolbar">
+        <div class="bk-control-group">
+          <label for="bk-prompt-select" class="bk-muted">Prompt:</label>
+          <select id="bk-prompt-select"></select>
+        </div>
+        <div class="bk-arena-buttons">
+          <button id="bk-toggle-hint" type="button" class="bk-btn bk-btn-sm">Show Phonetic Hint</button>
+          <button id="bk-next-prompt" type="button" class="bk-btn bk-btn-sm">Next Quote</button>
+          <button id="bk-restart-arena" type="button" class="bk-btn bk-btn-sm bk-btn-primary">Restart Test</button>
+        </div>
+      </div>
+
+      <div id="bk-arena-prompt" class="bk-arena-prompt" aria-live="polite"></div>
+      <div id="bk-arena-hint" class="bk-arena-hint bk-hidden"></div>
+
+      <label for="bk-arena-input" class="bk-label">Type the Bangla passage above here (timer starts on first character)</label>
+      <textarea id="bk-arena-input" class="bk-arena-input" rows="3" data-keymy="true"
+                placeholder="উপরের বাংলা বাক্যটি এখানে টাইপ করা শুরু করুন..."></textarea>
+
+      <div class="bk-stats-grid" aria-label="Typing speed metrics">
+        <div class="bk-stat-box">
+          <span class="bk-stat-label">WPM</span>
+          <strong id="bk-stat-wpm" class="bk-stat-value">0</strong>
+        </div>
+        <div class="bk-stat-box">
+          <span class="bk-stat-label">CPM</span>
+          <strong id="bk-stat-cpm" class="bk-stat-value">0</strong>
+        </div>
+        <div class="bk-stat-box">
+          <span class="bk-stat-label">Accuracy</span>
+          <strong id="bk-stat-acc" class="bk-stat-value">100%</strong>
+        </div>
+        <div class="bk-stat-box">
+          <span class="bk-stat-label">Time</span>
+          <strong id="bk-stat-time" class="bk-stat-value">30s</strong>
+        </div>
+        <div class="bk-stat-box">
+          <span class="bk-stat-label">Correct / Errors</span>
+          <strong id="bk-stat-chars" class="bk-stat-value">0 / 0</strong>
+        </div>
+        <div class="bk-stat-box">
+          <span class="bk-stat-label">Personal Best</span>
+          <strong id="bk-stat-best" class="bk-stat-value">0 WPM</strong>
+        </div>
+      </div>
+
+      <div id="bk-motivation-box" class="bk-motivation-box">
+        <strong>Ready to practice!</strong> Type the Bangla text above using your selected layout. Consistent daily practice builds effortless speed and accuracy.
+      </div>
     </section>
 
     <section class="bk-downloads">
@@ -61,13 +144,13 @@
       <div class="bk-download-grid">
         <div class="bk-dl-card">
           <h3>Windows</h3>
-          <p>Native TSF IME installer &amp; zero-install USB portable edition.</p>
+          <p>Native TSF IME installer (<code>.exe</code>), COM DLL, and zero-install USB portable edition (<code>.zip</code>).</p>
           <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyMy/releases" target="_blank" rel="noopener noreferrer">Windows Releases</a>
         </div>
         <div class="bk-dl-card">
           <h3>Linux</h3>
-          <p>Pure-Rust IBus daemon &amp; Fcitx5 addon (<code>.deb</code>, <code>.rpm</code>, AUR, Flatpak).</p>
-          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyMy/releases" target="_blank" rel="noopener noreferrer">Linux Packages</a>
+          <p>Pure-Rust IBus daemon &amp; Fcitx5 addon (<code>.deb</code>, <code>.tar.gz</code>, <code>.rpm</code>, AUR, Flatpak).</p>
+          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyMy/releases" target="_blank" rel="noopener noreferrer">Linux Releases</a>
         </div>
         <div class="bk-dl-card">
           <h3>Android</h3>
