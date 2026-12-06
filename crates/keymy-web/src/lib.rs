@@ -2,7 +2,9 @@
 //!
 //! Executes 100% locally in the browser. Zero `fetch`, zero `XHR`, zero `WebSocket`.
 
-use keymy_core::{KeyMySession, KeyModifiers, PrivacyGuard};
+use keymy_core::{
+    bijoy_to_unicode, unicode_to_bijoy, KeyMySession, KeyModifiers, PrivacyGuard, SpellChecker,
+};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -22,6 +24,21 @@ struct JsPrivacyManifest {
     zero_telemetry: bool,
     zero_keylogging: bool,
     zero_network_deps: bool,
+}
+
+#[derive(Serialize)]
+struct JsSpellIssue {
+    word: String,
+    char_offset: usize,
+    suggestions: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct JsLayoutMap {
+    id: String,
+    name: String,
+    normal: std::collections::BTreeMap<String, String>,
+    shift: std::collections::BTreeMap<String, String>,
 }
 
 /// Stateful WASM engine instance exposed to JavaScript (`KeyMy.init()`).
@@ -103,6 +120,75 @@ impl KeyMyWasm {
     #[wasm_bindgen(js_name = selectSuggestion)]
     pub fn select_suggestion(&mut self, word: &str) -> String {
         self.session.select_suggestion(word)
+    }
+
+    #[wasm_bindgen(js_name = setBijoyAnsiMode)]
+    pub fn set_bijoy_ansi_mode(&mut self, enabled: bool) {
+        self.session.config_mut().bijoy_ansi_output = enabled;
+        self.session.reset();
+    }
+
+    #[wasm_bindgen(js_name = setAsciiDigits)]
+    pub fn set_ascii_digits(&mut self, enabled: bool) {
+        self.session.config_mut().ascii_digits = enabled;
+    }
+
+    #[wasm_bindgen(js_name = setEnglishPassthrough)]
+    pub fn set_english_passthrough(&mut self, enabled: bool) {
+        self.session.config_mut().english_passthrough = enabled;
+        self.session.reset();
+    }
+
+    #[wasm_bindgen(js_name = setAutocorrectEnabled)]
+    pub fn set_autocorrect_enabled(&mut self, enabled: bool) {
+        self.session.config_mut().autocorrect_enabled = enabled;
+    }
+
+    #[wasm_bindgen(js_name = unicodeToBijoy)]
+    pub fn unicode_to_bijoy_fn(text: &str) -> String {
+        unicode_to_bijoy(text)
+    }
+
+    #[wasm_bindgen(js_name = bijoyToUnicode)]
+    pub fn bijoy_to_unicode_fn(text: &str) -> String {
+        bijoy_to_unicode(text)
+    }
+
+    #[wasm_bindgen(js_name = spellCheck)]
+    pub fn spell_check(&self, text: &str, max_suggestions: usize) -> JsValue {
+        let checker = SpellChecker::new(self.session.suggestion_engine());
+        let issues: Vec<JsSpellIssue> = checker
+            .check_text(text, max_suggestions.max(1))
+            .into_iter()
+            .map(|i| JsSpellIssue {
+                word: i.word,
+                char_offset: i.char_offset,
+                suggestions: i.suggestions,
+            })
+            .collect();
+        serde_wasm_bindgen::to_value(&issues).unwrap_or(JsValue::NULL)
+    }
+
+    #[wasm_bindgen(js_name = getStats)]
+    pub fn get_stats(&self) -> JsValue {
+        serde_wasm_bindgen::to_value(&self.session.stats()).unwrap_or(JsValue::NULL)
+    }
+
+    #[wasm_bindgen(js_name = getActiveLayoutMap)]
+    pub fn get_active_layout_map(&self) -> JsValue {
+        if self.session.active_layout_id() == "avro-phonetic" {
+            return JsValue::NULL;
+        }
+        let Some(def) = self.session.layout_engine().active_layout() else {
+            return JsValue::NULL;
+        };
+        let payload = JsLayoutMap {
+            id: def.id.clone(),
+            name: def.name.clone(),
+            normal: def.normal.clone(),
+            shift: def.shift.clone(),
+        };
+        serde_wasm_bindgen::to_value(&payload).unwrap_or(JsValue::NULL)
     }
 
     #[wasm_bindgen(js_name = privacyManifest)]

@@ -187,6 +187,7 @@ mod win_portable {
     const IDM_TOGGLE_AUTOCORRECT: usize = 1011;
     const IDM_TOGGLE_ASCII_DIGITS: usize = 1012;
     const IDM_TOGGLE_DARK: usize = 1013;
+    const IDM_TOGGLE_BIJOY_ANSI: usize = 1014;
     const IDM_CLIP_UNI_TO_BIJOY: usize = 1020;
     const IDM_CLIP_BIJOY_TO_UNI: usize = 1021;
     const IDM_CLIP_SPELLCHECK: usize = 1022;
@@ -235,7 +236,7 @@ mod win_portable {
             let Ok(tray_hwnd) = CreateWindowExW(
                 Default::default(),
                 TRAY_CLASS,
-                w!("keyMy Portable"),
+                w!("keyAmar Portable"),
                 Default::default(),
                 0,
                 0,
@@ -254,7 +255,7 @@ mod win_portable {
             let bar_hwnd = CreateWindowExW(
                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 BAR_CLASS,
-                w!("keyMy Top Bar"),
+                w!("keyAmar Top Bar"),
                 WS_POPUP | WS_BORDER,
                 bar_x,
                 10,
@@ -544,7 +545,7 @@ mod win_portable {
                         right: 92,
                         bottom: BAR_HEIGHT - 4,
                     };
-                    let mut brand_w: Vec<u16> = "⋮ keyMy".encode_utf16().collect();
+                    let mut brand_w: Vec<u16> = "⋮ keyAmar".encode_utf16().collect();
                     let _ = DrawTextW(
                         hdc,
                         &mut brand_w,
@@ -553,11 +554,15 @@ mod win_portable {
                     );
 
                     let mode_label = if st.bangla_active {
-                        match st.session.active_layout_id() {
-                            "bijoy-classic" => "বিজয় (F12)",
-                            "probhat" => "প্রভাত (F12)",
-                            "national-jatiya" => "জাতীয় (F12)",
-                            _ => "অভ্র (F12)",
+                        if st.session.config().bijoy_ansi_output {
+                            "বিজয় ANSI"
+                        } else {
+                            match st.session.active_layout_id() {
+                                "bijoy-classic" => "বিজয় (F12)",
+                                "probhat" => "প্রভাত (F12)",
+                                "national-jatiya" => "জাতীয় (F12)",
+                                _ => "অভ্র (F12)",
+                            }
                         }
                     } else {
                         "EN (F12)"
@@ -631,7 +636,13 @@ mod win_portable {
                 menu,
                 check_flag(st.bangla_active),
                 IDM_TOGGLE_BANGLA,
-                w!("Bangla Mode (F12)"),
+                w!("Bangla Mode (F12 / Ctrl+Alt+B)"),
+            );
+            let _ = AppendMenuW(
+                menu,
+                check_flag(cfg.bijoy_ansi_output),
+                IDM_TOGGLE_BIJOY_ANSI,
+                w!("Bijoy Classic ANSI Output (Ctrl+Alt+V)"),
             );
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
             let _ = AppendMenuW(
@@ -703,7 +714,7 @@ mod win_portable {
                 w!("Clipboard: Offline Spell Check"),
             );
             let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-            let _ = AppendMenuW(menu, MF_STRING, IDM_EXIT, w!("Exit keyMy Portable"));
+            let _ = AppendMenuW(menu, MF_STRING, IDM_EXIT, w!("Exit keyAmar Portable"));
         });
 
         let mut pt = POINT::default();
@@ -745,10 +756,29 @@ mod win_portable {
         repaint_bar();
     }
 
+    fn toggle_bijoy_ansi_mode() {
+        STATE.with(|cell| {
+            let mut borrow = cell.borrow_mut();
+            let Some(st) = borrow.as_mut() else {
+                return;
+            };
+            let next = !st.session.config().bijoy_ansi_output;
+            st.session.config_mut().bijoy_ansi_output = next;
+            if next && st.session.active_layout_id() != "bijoy-classic" {
+                let _ = st.session.switch_layout("bijoy-classic");
+            }
+            st.session.reset();
+            st.displayed_utf16_len = 0;
+            st.candidate_win.hide();
+        });
+        repaint_bar();
+    }
+
     fn handle_menu_command(hwnd: HWND, cmd: usize) {
         match cmd {
             IDM_TOGGLE_BAR => toggle_top_bar(),
             IDM_TOGGLE_BANGLA => toggle_bangla_mode(),
+            IDM_TOGGLE_BIJOY_ANSI => toggle_bijoy_ansi_mode(),
             IDM_LAYOUT_AVRO | IDM_LAYOUT_BIJOY | IDM_LAYOUT_PROBHAT | IDM_LAYOUT_NATIONAL => {
                 let target = match cmd {
                     IDM_LAYOUT_BIJOY => "bijoy-classic",
@@ -868,7 +898,7 @@ mod win_portable {
             let _ = MessageBoxW(
                 Some(hwnd),
                 PCWSTR(msg_w.as_ptr()),
-                w!("keyMy Portable (Offline)"),
+                w!("keyAmar Portable (Offline)"),
                 MB_OK | MB_ICONINFORMATION,
             );
         }
@@ -944,8 +974,14 @@ mod win_portable {
         }
 
         let vk = kb.vkCode;
-        if vk == VK_F12.0 as u32 {
+        let ctrl_down = (GetKeyState(VK_CONTROL.0 as i32) as u16 & 0x8000) != 0;
+        let alt_down = (GetKeyState(VK_MENU.0 as i32) as u16 & 0x8000) != 0;
+        if vk == VK_F12.0 as u32 || (ctrl_down && alt_down && vk == 'B' as u32) {
             toggle_bangla_mode();
+            return LRESULT(1);
+        }
+        if ctrl_down && alt_down && vk == 'V' as u32 {
+            toggle_bijoy_ansi_mode();
             return LRESULT(1);
         }
 

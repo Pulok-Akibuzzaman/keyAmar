@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:;" />
-  <title>keyAmar — Bangla Vasha | Offline Bangla Keyboard &amp; Speed Arena</title>
+  <title>keyAmar — Bangla Vasha | All-in-One Offline Bangla Keyboard</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="icon" type="image/x-icon" href="./favicon.ico" />
   <link rel="stylesheet" href="./keymy-widget.css" />
@@ -22,8 +22,8 @@
         <span class="bk-privacy-badge">100% Offline • Zero Data Collection</span>
       </div>
       <p class="bk-subtitle">
-        Try the real Rust + WebAssembly Bangla engine directly in your browser before installing.
-        Every keystroke runs locally—zero network calls, zero telemetry.
+        All-in-one offline Bangla suite combining Avro Phonetic, Bijoy Classic (ANSI &amp; Unicode), Probhat, National (Jatiya),
+        offline spellchecker, Unicode ↔ Bijoy converter, and typing speed arena—100% in local WebAssembly.
       </p>
       <p class="bk-quote-banner">
         “আপনার প্রতিটি বাংলা শব্দে বেঁচে থাকুক আমাদের ভাষা — লিখুন দ্রুত, নির্ভয়ে, সম্পূর্ণ ব্যক্তিগতভাবে।”
@@ -33,17 +33,32 @@
     <section class="bk-card bk-editor-card">
       <div class="bk-controls">
         <div class="bk-control-group">
-          <label for="bk-layout-select">Layout</label>
+          <label for="bk-layout-select">Mode / Layout</label>
           <select id="bk-layout-select">
             <option value="avro-phonetic">Avro Phonetic (ami → আমি)</option>
-            <option value="bijoy-classic">Bijoy Classic</option>
+            <option value="bijoy-unicode">Bijoy Unicode (বাংলা)</option>
+            <option value="bijoy-ansi">Bijoy Classic (ANSI / SutonnyMJ)</option>
             <option value="probhat">Probhat (প্রভাত)</option>
             <option value="national-jatiya">National (Jatiya)</option>
           </select>
         </div>
         <div class="bk-control-group">
+          <button id="bk-lang-toggle" type="button" class="bk-btn bk-btn-active" aria-pressed="true">Bangla: On</button>
+          <button id="bk-digits-toggle" type="button" class="bk-btn" aria-pressed="false">Digits: বাংলা (০-৯)</button>
+          <button id="bk-guide-toggle" type="button" class="bk-btn" aria-pressed="false">Layout &amp; যুক্তাক্ষর Guide</button>
           <button id="bk-vkb-toggle" type="button" class="bk-btn" aria-pressed="false">Virtual Keyboard: Off</button>
-          <button id="bk-theme-toggle" type="button" class="bk-btn">Toggle Dark / Light</button>
+          <button id="bk-theme-toggle" type="button" class="bk-btn">Dark / Light</button>
+        </div>
+      </div>
+
+      <div id="bk-guide-panel" class="bk-guide-panel bk-hidden">
+        <div class="bk-guide-section">
+          <strong>One-Click Conjuncts &amp; Symbols (যুক্তাক্ষর ও চিহ্ন):</strong>
+          <div id="bk-conjunct-bar" class="bk-conjunct-bar"></div>
+        </div>
+        <div class="bk-guide-section">
+          <strong id="bk-keymap-title">Active Layout Guide:</strong>
+          <div id="bk-keymap-grid" class="bk-keymap-grid"></div>
         </div>
       </div>
 
@@ -62,6 +77,9 @@
       <div class="bk-editor-header">
         <label for="bk-textarea" class="bk-label">Bangla Writing Workspace</label>
         <div class="bk-editor-actions">
+          <button id="bk-spell-btn" type="button" class="bk-btn bk-btn-sm">Check Spelling</button>
+          <button id="bk-ws-to-bijoy" type="button" class="bk-btn bk-btn-sm">→ Bijoy ANSI</button>
+          <button id="bk-ws-to-unicode" type="button" class="bk-btn bk-btn-sm">Bijoy → Unicode</button>
           <button id="bk-select-all-btn" type="button" class="bk-btn bk-btn-sm">Select All</button>
           <button id="bk-copy-btn" type="button" class="bk-btn bk-btn-sm">Copy</button>
           <button id="bk-clear-btn" type="button" class="bk-btn bk-btn-sm bk-btn-danger">Clear All</button>
@@ -72,6 +90,37 @@
       <div class="bk-editor-meta">
         <span id="bk-editor-stats" class="bk-muted">Words: 0 • Characters: 0 • Bangla chars: 0</span>
         <span id="bk-copy-feedback" class="bk-muted">Tip: Ctrl+A + Backspace/Delete deletes everything cleanly</span>
+      </div>
+      <div id="bk-spell-results" class="bk-spell-results bk-hidden"></div>
+    </section>
+
+    <section class="bk-card" id="bk-converter-card">
+      <div class="bk-arena-top">
+        <div>
+          <h2>Unicode ↔ Bijoy ANSI Converter <span class="bk-tag">Offline Tool</span></h2>
+          <p class="bk-muted">Convert between standard Unicode Bangla and Bijoy Classic (SutonnyMJ) ANSI encoding instantly.</p>
+        </div>
+        <div class="bk-arena-buttons">
+          <button id="bk-conv-u2b" type="button" class="bk-btn bk-btn-sm bk-btn-primary">Unicode → Bijoy</button>
+          <button id="bk-conv-b2u" type="button" class="bk-btn bk-btn-sm">Bijoy → Unicode</button>
+          <button id="bk-conv-clear" type="button" class="bk-btn bk-btn-sm bk-btn-danger">Clear</button>
+        </div>
+      </div>
+      <div class="bk-converter-grid">
+        <div class="bk-conv-col">
+          <div class="bk-editor-header">
+            <label for="bk-conv-unicode" class="bk-label">Unicode Bangla</label>
+            <button id="bk-copy-u-btn" type="button" class="bk-btn bk-btn-sm">Copy Unicode</button>
+          </div>
+          <textarea id="bk-conv-unicode" rows="4" placeholder="আমার সোনার বাংলা..."></textarea>
+        </div>
+        <div class="bk-conv-col">
+          <div class="bk-editor-header">
+            <label for="bk-conv-bijoy" class="bk-label">Bijoy ANSI (SutonnyMJ)</label>
+            <button id="bk-copy-b-btn" type="button" class="bk-btn bk-btn-sm">Copy Bijoy</button>
+          </div>
+          <textarea id="bk-conv-bijoy" rows="4" placeholder="Avgvi †mvbvi evsjv..."></textarea>
+        </div>
       </div>
     </section>
 
@@ -145,7 +194,7 @@
       <div class="bk-download-grid">
         <div class="bk-dl-card">
           <h3>Windows</h3>
-          <p>Native TSF IME installer (<code>.exe</code>), COM DLL, and zero-install USB portable edition (<code>.zip</code>).</p>
+          <p>Native TSF IME installer (<code>.exe</code>), COM DLL, and zero-install USB portable edition (<code>.zip</code>) with Bijoy ANSI + Avro top bar.</p>
           <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyMy/releases" target="_blank" rel="noopener noreferrer">Windows Releases</a>
         </div>
         <div class="bk-dl-card">

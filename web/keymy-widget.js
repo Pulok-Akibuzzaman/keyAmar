@@ -44,6 +44,70 @@ export const KeyMy = {
     renderSuggestionBar([]);
   },
 
+  setBijoyAnsiMode(enabled) {
+    if (engine) engine.setBijoyAnsiMode(Boolean(enabled));
+    preeditStart = null;
+    preeditLen = 0;
+    renderSuggestionBar([]);
+  },
+
+  setAsciiDigits(enabled) {
+    if (engine) engine.setAsciiDigits(Boolean(enabled));
+  },
+
+  setEnglishPassthrough(enabled) {
+    if (engine) engine.setEnglishPassthrough(Boolean(enabled));
+    preeditStart = null;
+    preeditLen = 0;
+    renderSuggestionBar([]);
+  },
+
+  setAutocorrectEnabled(enabled) {
+    if (engine) engine.setAutocorrectEnabled(Boolean(enabled));
+  },
+
+  unicodeToBijoy(text) {
+    if (!engine) return text;
+    return engine.unicodeToBijoy(text);
+  },
+
+  bijoyToUnicode(text) {
+    if (!engine) return text;
+    return engine.bijoyToUnicode(text);
+  },
+
+  spellCheck(text, maxSuggestions = 4) {
+    if (!engine) return [];
+    return engine.spellCheck(text, maxSuggestions);
+  },
+
+  getStats() {
+    if (!engine) return null;
+    return engine.getStats();
+  },
+
+  getActiveLayoutMap() {
+    if (!engine) return null;
+    return engine.getActiveLayoutMap();
+  },
+
+  insertText(text, fallbackEl = null) {
+    const el = activeInput || fallbackEl;
+    if (!el) return;
+    el.focus();
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    const val = el.value;
+    el.value = val.slice(0, start) + text + val.slice(end);
+    const cursor = start + text.length;
+    el.setSelectionRange(cursor, cursor);
+    preeditStart = null;
+    preeditLen = 0;
+    if (engine) engine.reset();
+    renderSuggestionBar([]);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  },
+
   reset() {
     if (engine) engine.reset();
     preeditStart = null;

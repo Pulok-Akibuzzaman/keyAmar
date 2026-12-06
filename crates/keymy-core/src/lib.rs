@@ -83,6 +83,9 @@ pub struct SessionConfig {
     pub english_passthrough: bool,
     /// When `true`, pressing `Enter` commits the active candidate without inserting a newline.
     pub enter_commits_without_newline: bool,
+    /// When `true`, committed/preedit Bangla output is encoded as Bijoy Classic ANSI (SutonnyMJ).
+    #[serde(default)]
+    pub bijoy_ansi_output: bool,
     /// Maximum number of suggestion candidates per lookup.
     pub suggestion_limit: usize,
 }
@@ -97,6 +100,7 @@ impl Default for SessionConfig {
             ascii_digits: false,
             english_passthrough: false,
             enter_commits_without_newline: false,
+            bijoy_ansi_output: false,
             suggestion_limit: 5,
         }
     }
@@ -224,11 +228,12 @@ impl KeyMySession {
     pub fn current_preedit(&self) -> String {
         match &self.mode {
             InputMode::AvroPhonetic => {
-                if let Some(selected) = self.active_candidates.get(self.selected_index) {
+                let uni = if let Some(selected) = self.active_candidates.get(self.selected_index) {
                     selected.word.clone()
                 } else {
                     self.phonetic.convert(&self.roman_buffer)
-                }
+                };
+                self.encode_output(uni)
             }
             InputMode::Fixed(_) => String::new(),
         }
@@ -252,6 +257,12 @@ impl KeyMySession {
     /// Exposes the underlying [`AutocorrectEngine`] for custom offline rules.
     pub fn autocorrect_engine_mut(&mut self) -> &mut AutocorrectEngine {
         &mut self.autocorrect
+    }
+
+    /// Exposes the underlying [`LayoutEngine`] immutably to inspect keymaps.
+    #[must_use]
+    pub fn layout_engine(&self) -> &LayoutEngine {
+        &self.layouts
     }
 
     /// Exposes the underlying [`LayoutEngine`] to register custom TOML/JSON layouts.
@@ -344,7 +355,6 @@ impl KeyMySession {
             if let Some(pending) = self.commit() {
                 let mut combined = pending;
                 combined.push(ch);
-                self.record_commit_stats(&combined, false);
                 return KeyAction {
                     preedit: String::new(),
                     commit: Some(combined),
@@ -378,8 +388,9 @@ impl KeyMySession {
         }
 
         // Delimiters (space, newline, punctuation) commit current selected candidate + delimiter.
-        let (mut commit_text, was_autocorrect) = self.resolve_active_word_and_clear();
+        let (commit_uni, was_autocorrect) = self.resolve_active_word_and_clear();
         if ch == ' ' {
+            let mut commit_text = self.encode_output(commit_uni);
             commit_text.push(' ');
             self.record_commit_stats(&commit_text, was_autocorrect);
             return KeyAction {
@@ -392,10 +403,11 @@ impl KeyMySession {
             };
         }
 
-        if commit_text.is_empty() {
+        if commit_uni.is_empty() {
             return self.unconsumed();
         }
 
+        let mut commit_text = self.encode_output(commit_uni);
         commit_text.push(ch);
         self.record_commit_stats(&commit_text, was_autocorrect);
         KeyAction {
@@ -413,7 +425,7 @@ impl KeyMySession {
             if let Some(ch) = key_label.chars().next() {
                 if key_label.len() == 1 && ch.is_ascii_digit() {
                     if let Some(dangling) = self.layouts.flush_pending() {
-                        let mut out = dangling;
+                        let mut out = self.encode_output(dangling);
                         out.push(ch);
                         return KeyAction {
                             preedit: String::new(),
@@ -440,7 +452,7 @@ impl KeyMySession {
                 self.record_commit_stats(&text, false);
                 KeyAction {
                     preedit: String::new(),
-                    commit: Some(text),
+                    commit: Some(self.encode_output(text)),
                     suggestions,
                     selected_index: 0,
                     auxiliary: String::new(),
@@ -448,7 +460,7 @@ impl KeyMySession {
                 }
             }
             LayoutOutput::Preedit(preedit) => KeyAction {
-                preedit,
+                preedit: self.encode_output(preedit),
                 commit: None,
                 suggestions: Vec::new(),
                 selected_index: 0,
@@ -459,7 +471,7 @@ impl KeyMySession {
                 if let Some(dangling) = self.layouts.flush_pending() {
                     return KeyAction {
                         preedit: String::new(),
-                        commit: Some(dangling),
+                        commit: Some(self.encode_output(dangling)),
                         suggestions: Vec::new(),
                         selected_index: 0,
                         auxiliary: String::new(),
@@ -518,9 +530,9 @@ impl KeyMySession {
                 }
                 let (text, was_autocorrect) = self.resolve_active_word_and_clear();
                 self.record_commit_stats(&text, was_autocorrect);
-                Some(text)
+                Some(self.encode_output(text))
             }
-            InputMode::Fixed(_) => self.layouts.flush_pending(),
+            InputMode::Fixed(_) => self.layouts.flush_pending().map(|t| self.encode_output(t)),
         }
     }
 
@@ -532,7 +544,15 @@ impl KeyMySession {
         self.stats.suggestions_accepted += 1;
         self.record_commit_stats(&normalized, false);
         self.reset();
-        normalized
+        self.encode_output(normalized)
+    }
+
+    fn encode_output(&self, text: String) -> String {
+        if self.config.bijoy_ansi_output {
+            unicode_to_bijoy(&text)
+        } else {
+            text
+        }
     }
 
     /// Discards any pending preedit state.
@@ -1003,5 +1023,25 @@ mod tests {
         );
         // Even in debug mode this should easily stay well under 10ms per keystroke.
         assert!(us_per_key < 10_000.0, "keystroke latency too slow: {us_per_key} us");
+    }
+
+    #[test]
+    fn bijoy_ansi_output_mode_works() {
+        let mut session = KeyMySession::new().expect("session");
+        session.config_mut().bijoy_ansi_output = true;
+        session.switch_layout("bijoy-classic").expect("bijoy");
+
+        // 'd' (ি) + 'j' (ক) -> "কি" -> Bijoy ANSI "wK".
+        let a1 = session.process_key("d", KeyModifiers::default());
+        assert_eq!(a1.preedit, "w");
+        let a2 = session.process_key("j", KeyModifiers::default());
+        assert_eq!(a2.commit.as_deref(), Some("wK"));
+
+        // Avro Phonetic with Bijoy ANSI output: "ami" -> "Avwg".
+        session.switch_layout("avro-phonetic").expect("avro");
+        for ch in ["a", "m", "i"] {
+            let _ = session.process_key(ch, KeyModifiers::default());
+        }
+        assert_eq!(session.commit().as_deref(), Some("Avwg"));
     }
 }

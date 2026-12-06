@@ -3,16 +3,63 @@ import { KeyMy } from "./keymy-widget.js";
 await KeyMy.init("./pkg/keymy_web.js");
 KeyMy.attachAll("[data-keymy='true']");
 
-// Layout & Theme controls
 const layoutSelect = document.getElementById("bk-layout-select");
+const workspace = document.getElementById("bk-textarea");
+const editorStats = document.getElementById("bk-editor-stats");
+const copyFeedback = document.getElementById("bk-copy-feedback");
+const spellResults = document.getElementById("bk-spell-results");
+const guidePanel = document.getElementById("bk-guide-panel");
+const conjunctBar = document.getElementById("bk-conjunct-bar");
+const keymapTitle = document.getElementById("bk-keymap-title");
+const keymapGrid = document.getElementById("bk-keymap-grid");
+
+// Apply selected mode/layout (supporting Bijoy Unicode vs Bijoy Classic ANSI)
+function applyMode(mode) {
+  if (mode === "bijoy-ansi") {
+    KeyMy.switchLayout("bijoy-classic");
+    KeyMy.setBijoyAnsiMode(true);
+  } else if (mode === "bijoy-unicode") {
+    KeyMy.setBijoyAnsiMode(false);
+    KeyMy.switchLayout("bijoy-classic");
+  } else {
+    KeyMy.setBijoyAnsiMode(false);
+    KeyMy.switchLayout(mode);
+  }
+  renderLayoutGuide(mode);
+}
+
 layoutSelect.addEventListener("change", (e) => {
-  KeyMy.switchLayout(e.target.value);
+  applyMode(e.target.value);
 });
 
+// Bangla / English passthrough toggle
+let banglaActive = true;
+const langToggleBtn = document.getElementById("bk-lang-toggle");
+langToggleBtn.addEventListener("click", () => {
+  banglaActive = !banglaActive;
+  KeyMy.setEnglishPassthrough(!banglaActive);
+  langToggleBtn.textContent = banglaActive ? "Bangla: On" : "English Mode";
+  langToggleBtn.setAttribute("aria-pressed", String(banglaActive));
+  langToggleBtn.classList.toggle("bk-btn-active", banglaActive);
+});
+
+// ASCII Digits toggle
+let asciiDigits = false;
+const digitsToggleBtn = document.getElementById("bk-digits-toggle");
+digitsToggleBtn.addEventListener("click", () => {
+  asciiDigits = !asciiDigits;
+  KeyMy.setAsciiDigits(asciiDigits);
+  digitsToggleBtn.textContent = asciiDigits ? "Digits: ASCII (0-9)" : "Digits: বাংলা (০-৯)";
+  digitsToggleBtn.setAttribute("aria-pressed", String(asciiDigits));
+  digitsToggleBtn.classList.toggle("bk-btn-active", asciiDigits);
+});
+
+// Theme toggle
 document.getElementById("bk-theme-toggle").addEventListener("click", () => {
   KeyMy.toggleTheme();
 });
 
+// Opt-in Virtual Keyboard toggle
 const vkbToggleBtn = document.getElementById("bk-vkb-toggle");
 function syncVkbButton(enabled) {
   vkbToggleBtn.textContent = enabled ? "Virtual Keyboard: On" : "Virtual Keyboard: Off";
@@ -20,18 +67,78 @@ function syncVkbButton(enabled) {
   vkbToggleBtn.classList.toggle("bk-btn-active", enabled);
 }
 vkbToggleBtn.addEventListener("click", () => {
-  const enabled = KeyMy.toggleVirtualKeyboard();
-  syncVkbButton(enabled);
+  syncVkbButton(KeyMy.toggleVirtualKeyboard());
 });
 window.addEventListener("keymy-vkb-change", (e) => {
   syncVkbButton(Boolean(e.detail?.enabled));
+});
+
+// Interactive Layout & Conjunct Guide
+const COMMON_CONJUNCTS = [
+  "ক্ষ", "জ্ঞ", "ত্র", "ঞ্জ", "ঙ্ক", "ন্ত", "ন্দ", "ম্প", "ষ্ট", "স্থ", "হ্ম", "স্ব",
+  "ৎ", "ং", "ঃ", "ঁ", "৳", "।", "॥"
+];
+for (const sym of COMMON_CONJUNCTS) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "bk-chip";
+  b.textContent = sym;
+  b.addEventListener("click", () => {
+    KeyMy.insertText(sym, workspace);
+  });
+  conjunctBar.appendChild(b);
+}
+
+const AVRO_QUICK_GUIDE = [
+  ["a / o", "আ / অ"], ["i / I", "ই / ঈ"], ["u / U", "উ / ঊ"], ["e / OI", "এ / ঐ"],
+  ["O / OU", "ও / ঔ"], ["k / kh", "ক / খ"], ["g / gh", "গ / ঘ"], ["c / ch", "চ / ছ"],
+  ["j / jh", "জ / ঝ"], ["T / Th", "ট / ঠ"], ["D / Dh", "ড / ঢ"], ["t / th", "ত / থ"],
+  ["d / dh", "দ / ধ"], ["N / n", "ণ / ন"], ["p / ph", "প / ফ"], ["b / bh", "ব / ভ"],
+  ["sh / S", "শ / ষ"], ["kSh / kkh", "ক্ষ"], ["gg / gGy", "জ্ঞ"], ["rri", "ঋ / ৃ"],
+  ["ng", "ং"], ["^", "ঁ"], [":)", ":-)"], ["taka / .", "৳ / ।"]
+];
+
+function renderLayoutGuide(mode) {
+  keymapGrid.textContent = "";
+  if (mode === "avro-phonetic") {
+    keymapTitle.textContent = "Avro Phonetic Quick Reference:";
+    for (const [k, v] of AVRO_QUICK_GUIDE) {
+      const pill = document.createElement("span");
+      pill.className = "bk-keymap-pill";
+      pill.textContent = `${k} → ${v}`;
+      keymapGrid.appendChild(pill);
+    }
+    return;
+  }
+
+  const mapData = KeyMy.getActiveLayoutMap();
+  if (!mapData) return;
+  keymapTitle.textContent = `${mapData.name} (${mode === "bijoy-ansi" ? "Bijoy ANSI Output" : "Unicode Output"}) — Keymap:`;
+  const letters = "abcdefghijklmnopqrstuvwxyz".split("");
+  for (const ch of letters) {
+    const nVal = mapData.normal?.[ch] || "";
+    const sVal = mapData.shift?.[ch.toUpperCase()] || "";
+    if (!nVal && !sVal) continue;
+    const pill = document.createElement("span");
+    pill.className = "bk-keymap-pill";
+    pill.textContent = `${ch}: ${nVal || "—"} | ${ch.toUpperCase()}: ${sVal || "—"}`;
+    keymapGrid.appendChild(pill);
+  }
+}
+
+const guideToggleBtn = document.getElementById("bk-guide-toggle");
+guideToggleBtn.addEventListener("click", () => {
+  const hidden = guidePanel.classList.toggle("bk-hidden");
+  guideToggleBtn.setAttribute("aria-pressed", String(!hidden));
+  guideToggleBtn.classList.toggle("bk-btn-active", !hidden);
+  if (!hidden) renderLayoutGuide(layoutSelect.value);
 });
 
 // Quick sample chips
 document.querySelectorAll("[data-sample]").forEach((btn) => {
   btn.addEventListener("click", () => {
     layoutSelect.value = "avro-phonetic";
-    KeyMy.switchLayout("avro-phonetic");
+    applyMode("avro-phonetic");
     const input = document.getElementById("bk-input");
     input.value = "";
     input.focus();
@@ -56,11 +163,7 @@ document.querySelectorAll("[data-sample]").forEach((btn) => {
   });
 });
 
-// Main workspace stats + Select All / Copy / Clear buttons
-const workspace = document.getElementById("bk-textarea");
-const editorStats = document.getElementById("bk-editor-stats");
-const copyFeedback = document.getElementById("bk-copy-feedback");
-
+// Main workspace stats + Select All / Copy / Clear / Spellcheck / Quick Convert
 function updateWorkspaceStats() {
   const val = workspace.value;
   const trimmed = val.trim();
@@ -83,8 +186,69 @@ document.getElementById("bk-select-all-btn").addEventListener("click", () => {
 document.getElementById("bk-clear-btn").addEventListener("click", () => {
   KeyMy.reset();
   workspace.value = "";
+  spellResults.classList.add("bk-hidden");
+  spellResults.textContent = "";
   updateWorkspaceStats();
   workspace.focus();
+});
+
+document.getElementById("bk-ws-to-bijoy").addEventListener("click", () => {
+  if (!workspace.value) return;
+  workspace.value = KeyMy.unicodeToBijoy(workspace.value);
+  updateWorkspaceStats();
+});
+
+document.getElementById("bk-ws-to-unicode").addEventListener("click", () => {
+  if (!workspace.value) return;
+  workspace.value = KeyMy.bijoyToUnicode(workspace.value);
+  updateWorkspaceStats();
+});
+
+document.getElementById("bk-spell-btn").addEventListener("click", () => {
+  const text = workspace.value.trim();
+  spellResults.textContent = "";
+  spellResults.classList.remove("bk-hidden");
+  if (!text) {
+    spellResults.textContent = "Type some Bangla text in the workspace first to spell-check.";
+    return;
+  }
+  const issues = KeyMy.spellCheck(workspace.value, 5) || [];
+  if (!issues.length) {
+    const ok = document.createElement("strong");
+    ok.textContent = "✓ No Bangla spelling issues found (offline check).";
+    spellResults.appendChild(ok);
+    return;
+  }
+  const hdr = document.createElement("strong");
+  hdr.textContent = `Found ${issues.length} word(s) to review (click a suggestion to replace):`;
+  spellResults.appendChild(hdr);
+  for (const issue of issues.slice(0, 8)) {
+    const row = document.createElement("div");
+    row.className = "bk-spell-row";
+    const lbl = document.createElement("span");
+    lbl.textContent = `"${issue.word}" → `;
+    row.appendChild(lbl);
+    if (issue.suggestions && issue.suggestions.length) {
+      for (const sug of issue.suggestions) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "bk-chip";
+        b.textContent = sug;
+        b.addEventListener("click", () => {
+          workspace.value = workspace.value.replace(issue.word, sug);
+          updateWorkspaceStats();
+          document.getElementById("bk-spell-btn").click();
+        });
+        row.appendChild(b);
+      }
+    } else {
+      const none = document.createElement("span");
+      none.className = "bk-muted";
+      none.textContent = "(not in bundled offline dictionary)";
+      row.appendChild(none);
+    }
+    spellResults.appendChild(row);
+  }
 });
 
 document.getElementById("bk-copy-btn").addEventListener("click", async () => {
@@ -98,6 +262,26 @@ document.getElementById("bk-copy-btn").addEventListener("click", async () => {
   setTimeout(() => {
     copyFeedback.textContent = "Tip: Ctrl+A + Backspace/Delete deletes everything cleanly";
   }, 2200);
+});
+
+// Dedicated Unicode <-> Bijoy ANSI Converter
+const convUni = document.getElementById("bk-conv-unicode");
+const convBij = document.getElementById("bk-conv-bijoy");
+document.getElementById("bk-conv-u2b").addEventListener("click", () => {
+  convBij.value = KeyMy.unicodeToBijoy(convUni.value);
+});
+document.getElementById("bk-conv-b2u").addEventListener("click", () => {
+  convUni.value = KeyMy.bijoyToUnicode(convBij.value);
+});
+document.getElementById("bk-conv-clear").addEventListener("click", () => {
+  convUni.value = "";
+  convBij.value = "";
+});
+document.getElementById("bk-copy-u-btn").addEventListener("click", () => {
+  navigator.clipboard?.writeText(convUni.value).catch(() => convUni.select());
+});
+document.getElementById("bk-copy-b-btn").addEventListener("click", () => {
+  navigator.clipboard?.writeText(convBij.value).catch(() => convBij.select());
 });
 
 // Monkeytype-style Bangla Typing Speed Arena

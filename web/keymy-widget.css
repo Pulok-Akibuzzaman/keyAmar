@@ -438,3 +438,70 @@ body.bk-dark,
   gap: 4px;
   margin-bottom: 6px;
 }
+
+.bk-guide-panel {
+  background: var(--bk-soft);
+  border: 1px solid var(--bk-border);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.bk-guide-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.bk-conjunct-bar,
+.bk-keymap-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bk-keymap-pill {
+  background: var(--bk-panel);
+  border: 1px solid var(--bk-border);
+  border-radius: 8px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.86rem;
+}
+
+.bk-spell-results {
+  background: var(--bk-soft);
+  border: 1px solid var(--bk-border);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.94rem;
+}
+
+.bk-spell-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bk-converter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0.9rem;
+}
+
+.bk-conv-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.bk-conv-col textarea {
+  width: 100%;
+  min-height: 115px;
+  resize: vertical;
+}

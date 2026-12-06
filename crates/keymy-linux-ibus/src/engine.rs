@@ -248,15 +248,16 @@ impl KeyMyIBusEngine {
 }
 
 fn apply_settings_to_session(session: &mut KeyMySession, settings: &IBusSettings) {
-    let passthrough = session.config().english_passthrough;
+    let prev = session.config().clone();
     session.set_config(SessionConfig {
         preview_enabled: settings.preview_enabled,
         suggestions_enabled: settings.suggestions_enabled,
         autocorrect_enabled: settings.autocorrect_enabled,
         suffix_enabled: settings.suffix_enabled,
         ascii_digits: settings.ascii_digits,
-        english_passthrough: passthrough,
+        english_passthrough: prev.english_passthrough,
         enter_commits_without_newline: settings.enter_commits_without_newline,
+        bijoy_ansi_output: prev.bijoy_ansi_output,
         suggestion_limit: settings.lookup_page_size as usize,
     });
 }
