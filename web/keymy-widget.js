@@ -258,5 +258,5 @@ function renderSuggestionBar(words) {
 }
 
 if (typeof window !== "undefined") {
-  window.KeyMy = keyMy;
+  window.KeyMy = KeyMy;
 }
