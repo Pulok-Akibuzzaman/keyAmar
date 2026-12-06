@@ -5,23 +5,32 @@
 
 #![forbid(unsafe_code)]
 
+pub mod autocorrect;
 pub mod emoji;
 pub mod layout;
 pub mod phonetic;
 #[allow(unexpected_cfgs)]
 pub mod privacy;
+pub mod suffix;
 pub mod suggestion;
 pub mod unicode;
 
+pub use autocorrect::{AutocorrectEngine, AutocorrectMatch};
 pub use emoji::{symbols_for_category, SymbolCategory, SymbolEntry, BUILTIN_SYMBOLS};
 pub use layout::{
     KarReordering, KeyModifiers, LayoutDefinition, LayoutEngine, LayoutKind, LayoutOutput,
 };
 pub use phonetic::{MatchScope, MatchType, PhoneticEngine, PhoneticPattern, PhoneticRule};
 pub use privacy::{PrivacyAssertion, PrivacyGuard, PrivacyManifest};
-pub use suggestion::{Suggestion, SuggestionEngine, SuggestionSource};
+pub use suffix::SuffixEngine;
+pub use suggestion::{
+    damerau_levenshtein, phonetic_skeleton, separate_padding, Suggestion, SuggestionEngine,
+    SuggestionSource,
+};
 pub use unicode::UnicodeUtils;
 
+use hashbrown::HashMap;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// Errors returned by `keymy-core` initialization or layout loading.
@@ -53,6 +62,51 @@ pub enum InputMode {
     Fixed(String),
 }
 
+/// Configurable offline session behavior (mirroring `ibus-avro` preferences plus extras).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionConfig {
+    /// Show live preview / auxiliary window while composing.
+    pub preview_enabled: bool,
+    /// Show dictionary, phonetic-variant, and suffix suggestions.
+    pub suggestions_enabled: bool,
+    /// Apply offline autocorrect and emoticon preservation.
+    pub autocorrect_enabled: bool,
+    /// Dynamically inflect dictionary stems with Bangla suffixes.
+    pub suffix_enabled: bool,
+    /// Pass ASCII digits `0-9` through unchanged instead of converting to `০-৯`.
+    pub ascii_digits: bool,
+    /// Temporarily pass through all keystrokes as raw English without switching IME.
+    pub english_passthrough: bool,
+    /// When `true`, pressing `Enter` commits the active candidate without inserting a newline.
+    pub enter_commits_without_newline: bool,
+    /// Maximum number of suggestion candidates per lookup.
+    pub suggestion_limit: usize,
+}
+
+impl Default for SessionConfig {
+    fn default() -> Self {
+        Self {
+            preview_enabled: true,
+            suggestions_enabled: true,
+            autocorrect_enabled: true,
+            suffix_enabled: true,
+            ascii_digits: false,
+            english_passthrough: false,
+            enter_commits_without_newline: false,
+            suggestion_limit: 5,
+        }
+    }
+}
+
+/// Ephemeral in-memory session statistics (strictly zero keystroke logging).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionStats {
+    pub words_committed: u64,
+    pub bangla_chars_committed: u64,
+    pub suggestions_accepted: u64,
+    pub autocorrects_applied: u64,
+}
+
 /// Action emitted by [`KeyMySession`] after handling a keystroke.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyAction {
@@ -62,6 +116,10 @@ pub struct KeyAction {
     pub commit: Option<String>,
     /// Offline word suggestions ranked for the current composition buffer.
     pub suggestions: Vec<Suggestion>,
+    /// Index of the currently highlighted candidate in `suggestions`.
+    pub selected_index: usize,
+    /// Auxiliary preview text (raw Roman buffer in phonetic mode) for IBus/host preview popups.
+    pub auxiliary: String,
     /// `true` if keyMy consumed the keystroke; `false` if the host should handle it.
     pub consumed: bool,
 }
@@ -73,8 +131,14 @@ pub struct KeyMySession {
     phonetic: PhoneticEngine,
     layouts: LayoutEngine,
     suggestions: SuggestionEngine,
+    autocorrect: AutocorrectEngine,
+    suffixes: SuffixEngine,
+    config: SessionConfig,
+    stats: SessionStats,
     roman_buffer: String,
-    suggestion_limit: usize,
+    active_candidates: Vec<Suggestion>,
+    selected_index: usize,
+    selections: HashMap<String, String>,
 }
 
 impl KeyMySession {
@@ -87,8 +151,14 @@ impl KeyMySession {
             phonetic: PhoneticEngine::bundled()?,
             layouts: LayoutEngine::bundled()?,
             suggestions: SuggestionEngine::bundled()?,
+            autocorrect: AutocorrectEngine::bundled(),
+            suffixes: SuffixEngine::new(),
+            config: SessionConfig::default(),
+            stats: SessionStats::default(),
             roman_buffer: String::new(),
-            suggestion_limit: 5,
+            active_candidates: Vec::new(),
+            selected_index: 0,
+            selections: HashMap::new(),
         })
     }
 
@@ -113,12 +183,59 @@ impl KeyMySession {
         }
     }
 
+    /// Returns a reference to the active [`SessionConfig`].
+    #[must_use]
+    pub fn config(&self) -> &SessionConfig {
+        &self.config
+    }
+
+    /// Returns a mutable reference to the active [`SessionConfig`].
+    pub fn config_mut(&mut self) -> &mut SessionConfig {
+        &mut self.config
+    }
+
+    /// Replaces the session configuration.
+    pub fn set_config(&mut self, mut config: SessionConfig) {
+        if config.suggestion_limit == 0 {
+            config.suggestion_limit = 1;
+        }
+        self.config = config;
+    }
+
+    /// Toggles temporary English passthrough mode and resets any pending preedit.
+    pub fn toggle_english_passthrough(&mut self) -> bool {
+        self.reset();
+        self.config.english_passthrough = !self.config.english_passthrough;
+        self.config.english_passthrough
+    }
+
+    /// Returns ephemeral in-memory session statistics.
+    #[must_use]
+    pub fn stats(&self) -> SessionStats {
+        self.stats
+    }
+
     /// Returns the current Bangla preedit preview without altering state.
     #[must_use]
     pub fn current_preedit(&self) -> String {
         match &self.mode {
-            InputMode::AvroPhonetic => self.phonetic.convert(&self.roman_buffer),
+            InputMode::AvroPhonetic => {
+                if let Some(selected) = self.active_candidates.get(self.selected_index) {
+                    selected.word.clone()
+                } else {
+                    self.phonetic.convert(&self.roman_buffer)
+                }
+            }
             InputMode::Fixed(_) => String::new(),
+        }
+    }
+
+    /// Returns the raw Roman auxiliary preview text while composing in phonetic mode.
+    #[must_use]
+    pub fn current_auxiliary(&self) -> &str {
+        match &self.mode {
+            InputMode::AvroPhonetic => &self.roman_buffer,
+            InputMode::Fixed(_) => "",
         }
     }
 
@@ -128,18 +245,77 @@ impl KeyMySession {
         &self.suggestions
     }
 
+    /// Exposes the underlying [`AutocorrectEngine`] for custom offline rules.
+    pub fn autocorrect_engine_mut(&mut self) -> &mut AutocorrectEngine {
+        &mut self.autocorrect
+    }
+
     /// Exposes the underlying [`LayoutEngine`] to register custom TOML/JSON layouts.
     pub fn layout_engine_mut(&mut self) -> &mut LayoutEngine {
         &mut self.layouts
     }
 
+    /// Exports learned `(roman -> bangla)` candidate selections as JSON for local disk persistence.
+    pub fn export_selections_json(&self) -> Result<String, CoreError> {
+        serde_json::to_string_pretty(&self.selections)
+            .map_err(|err| CoreError::InvalidDictionary(format!("selection serialize error: {err}")))
+    }
+
+    /// Imports previously saved `(roman -> bangla)` candidate selections from local JSON.
+    pub fn import_selections_json(&mut self, json: &str) -> Result<(), CoreError> {
+        let parsed: HashMap<String, String> = serde_json::from_str(json)
+            .map_err(|err| CoreError::InvalidDictionary(format!("selection parse error: {err}")))?;
+        self.selections.extend(parsed);
+        Ok(())
+    }
+
+    /// Moves candidate highlight by `delta` (`+1` next, `-1` previous) with wrap-around
+    /// and updates the live preedit and selection memory.
+    pub fn move_selection(&mut self, delta: isize) -> KeyAction {
+        if self.active_candidates.is_empty() {
+            return self.unconsumed();
+        }
+        let len = self.active_candidates.len() as isize;
+        let next = (self.selected_index as isize + delta).rem_euclid(len) as usize;
+        self.selected_index = next;
+
+        if let Some(chosen) = self.active_candidates.get(next).map(|s| s.word.clone()) {
+            self.record_selection_for_current(&chosen);
+        }
+
+        KeyAction {
+            preedit: self.current_preedit(),
+            commit: None,
+            suggestions: self.active_candidates.clone(),
+            selected_index: self.selected_index,
+            auxiliary: self.roman_buffer.clone(),
+            consumed: true,
+        }
+    }
+
+    /// Commits a candidate at `index` (e.g., lookup-table click or quick-select key).
+    pub fn select_candidate_at(&mut self, index: usize) -> Option<KeyAction> {
+        let word = self.active_candidates.get(index)?.word.clone();
+        let committed = self.select_suggestion(&word);
+        Some(KeyAction {
+            preedit: String::new(),
+            commit: Some(committed),
+            suggestions: Vec::new(),
+            selected_index: 0,
+            auxiliary: String::new(),
+            consumed: true,
+        })
+    }
+
     /// Processes a single character/key label with modifier flags.
     pub fn process_key(&mut self, key_label: &str, mods: KeyModifiers) -> KeyAction {
-        if mods.ctrl || (mods.alt && !mods.alt_gr) {
+        if self.config.english_passthrough || mods.ctrl || (mods.alt && !mods.alt_gr) {
             return KeyAction {
                 preedit: self.current_preedit(),
                 commit: None,
-                suggestions: Vec::new(),
+                suggestions: self.active_candidates.clone(),
+                selected_index: self.selected_index,
+                auxiliary: self.roman_buffer.clone(),
                 consumed: false,
             };
         }
@@ -159,35 +335,55 @@ impl KeyMySession {
             return self.unconsumed();
         }
 
+        // Optional ASCII digits mode for coding, numbers, and passwords.
+        if self.config.ascii_digits && ch.is_ascii_digit() {
+            if let Some(pending) = self.commit() {
+                let mut combined = pending;
+                combined.push(ch);
+                self.record_commit_stats(&combined, false);
+                return KeyAction {
+                    preedit: String::new(),
+                    commit: Some(combined),
+                    suggestions: Vec::new(),
+                    selected_index: 0,
+                    auxiliary: String::new(),
+                    consumed: true,
+                };
+            }
+            return self.unconsumed();
+        }
+
+        let in_emoticon_prefix =
+            self.roman_buffer.starts_with(':') || self.roman_buffer.starts_with(';');
+        let emoticon_follow_char = in_emoticon_prefix
+            && matches!(
+                ch,
+                '-' | ')' | '(' | 'D' | 'P' | 'p' | 'O' | '|' | '/' | '*' | '\''
+            );
+
         // Word-composing ASCII characters stay in the phonetic preedit buffer.
-        if ch.is_ascii_alphanumeric() || matches!(ch, '^' | '`' | ',' | ':' | '.') {
+        if ch.is_ascii_alphanumeric()
+            || matches!(ch, '^' | '`' | ',' | ':' | '.' | '$')
+            || (ch == ';' && self.roman_buffer.is_empty())
+            || emoticon_follow_char
+        {
             if self.roman_buffer.len() < 64 {
                 self.roman_buffer.push(ch);
             }
-            let preedit = self.phonetic.convert(&self.roman_buffer);
-            let suggestions = self.suggestions.suggest(
-                &preedit,
-                Some(&self.roman_buffer),
-                Some(&self.phonetic),
-                self.suggestion_limit,
-            );
-            return KeyAction {
-                preedit,
-                commit: None,
-                suggestions,
-                consumed: true,
-            };
+            return self.refresh_phonetic_candidates();
         }
 
-        // Delimiters (space, newline, punctuation) commit current word + delimiter.
-        let mut commit_text = self.phonetic.convert(&self.roman_buffer);
-        self.roman_buffer.clear();
+        // Delimiters (space, newline, punctuation) commit current selected candidate + delimiter.
+        let (mut commit_text, was_autocorrect) = self.resolve_active_word_and_clear();
         if ch == ' ' {
             commit_text.push(' ');
+            self.record_commit_stats(&commit_text, was_autocorrect);
             return KeyAction {
                 preedit: String::new(),
                 commit: Some(commit_text),
                 suggestions: Vec::new(),
+                selected_index: 0,
+                auxiliary: String::new(),
                 consumed: true,
             };
         }
@@ -197,24 +393,53 @@ impl KeyMySession {
         }
 
         commit_text.push(ch);
+        self.record_commit_stats(&commit_text, was_autocorrect);
         KeyAction {
             preedit: String::new(),
             commit: Some(commit_text),
             suggestions: Vec::new(),
+            selected_index: 0,
+            auxiliary: String::new(),
             consumed: true,
         }
     }
 
     fn process_fixed_key(&mut self, key_label: &str, mods: KeyModifiers) -> KeyAction {
+        if self.config.ascii_digits {
+            if let Some(ch) = key_label.chars().next() {
+                if key_label.len() == 1 && ch.is_ascii_digit() {
+                    if let Some(dangling) = self.layouts.flush_pending() {
+                        let mut out = dangling;
+                        out.push(ch);
+                        return KeyAction {
+                            preedit: String::new(),
+                            commit: Some(out),
+                            suggestions: Vec::new(),
+                            selected_index: 0,
+                            auxiliary: String::new(),
+                            consumed: true,
+                        };
+                    }
+                    return self.unconsumed();
+                }
+            }
+        }
+
         match self.layouts.process_key(key_label, mods) {
             LayoutOutput::Commit(text) => {
-                let suggestions = self
-                    .suggestions
-                    .suggest(&text, None, None, self.suggestion_limit);
+                let suggestions = if self.config.suggestions_enabled {
+                    self.suggestions
+                        .suggest(&text, None, None, self.config.suggestion_limit)
+                } else {
+                    Vec::new()
+                };
+                self.record_commit_stats(&text, false);
                 KeyAction {
                     preedit: String::new(),
                     commit: Some(text),
                     suggestions,
+                    selected_index: 0,
+                    auxiliary: String::new(),
                     consumed: true,
                 }
             }
@@ -222,6 +447,8 @@ impl KeyMySession {
                 preedit,
                 commit: None,
                 suggestions: Vec::new(),
+                selected_index: 0,
+                auxiliary: String::new(),
                 consumed: true,
             },
             LayoutOutput::PassThrough => {
@@ -230,6 +457,8 @@ impl KeyMySession {
                         preedit: String::new(),
                         commit: Some(dangling),
                         suggestions: Vec::new(),
+                        selected_index: 0,
+                        auxiliary: String::new(),
                         consumed: false,
                     };
                 }
@@ -246,23 +475,19 @@ impl KeyMySession {
                 if self.roman_buffer.pop().is_none() {
                     return self.unconsumed();
                 }
-                let preedit = self.phonetic.convert(&self.roman_buffer);
-                let suggestions = if preedit.is_empty() {
-                    Vec::new()
-                } else {
-                    self.suggestions.suggest(
-                        &preedit,
-                        Some(&self.roman_buffer),
-                        Some(&self.phonetic),
-                        self.suggestion_limit,
-                    )
-                };
-                KeyAction {
-                    preedit,
-                    commit: None,
-                    suggestions,
-                    consumed: true,
+                if self.roman_buffer.is_empty() {
+                    self.active_candidates.clear();
+                    self.selected_index = 0;
+                    return KeyAction {
+                        preedit: String::new(),
+                        commit: None,
+                        suggestions: Vec::new(),
+                        selected_index: 0,
+                        auxiliary: String::new(),
+                        consumed: true,
+                    };
                 }
+                self.refresh_phonetic_candidates()
             }
             InputMode::Fixed(_) => {
                 if self.layouts.flush_pending().is_some() {
@@ -270,6 +495,8 @@ impl KeyMySession {
                         preedit: String::new(),
                         commit: None,
                         suggestions: Vec::new(),
+                        selected_index: 0,
+                        auxiliary: String::new(),
                         consumed: true,
                     };
                 }
@@ -285,24 +512,206 @@ impl KeyMySession {
                 if self.roman_buffer.is_empty() {
                     return None;
                 }
-                let text = self.phonetic.convert(&self.roman_buffer);
-                self.roman_buffer.clear();
+                let (text, was_autocorrect) = self.resolve_active_word_and_clear();
+                self.record_commit_stats(&text, was_autocorrect);
                 Some(text)
             }
             InputMode::Fixed(_) => self.layouts.flush_pending(),
         }
     }
 
-    /// Commits a user-selected dictionary suggestion and resets composition state.
+    /// Commits a user-selected dictionary suggestion, learns it for the active Roman
+    /// buffer, and resets composition state.
     pub fn select_suggestion(&mut self, word: &str) -> String {
+        let normalized = UnicodeUtils::normalize(word);
+        self.record_selection_for_current(&normalized);
+        self.stats.suggestions_accepted += 1;
+        self.record_commit_stats(&normalized, false);
         self.reset();
-        UnicodeUtils::normalize(word)
+        normalized
     }
 
     /// Discards any pending preedit state.
     pub fn reset(&mut self) {
         self.roman_buffer.clear();
+        self.active_candidates.clear();
+        self.selected_index = 0;
         self.layouts.reset();
+    }
+
+    fn refresh_phonetic_candidates(&mut self) -> KeyAction {
+        let raw = self.roman_buffer.clone();
+        let (begin_pad, middle, end_pad) = separate_padding(&raw);
+        let begin_bn = self.phonetic.convert(begin_pad);
+        let end_bn = self.phonetic.convert(end_pad);
+        let exact_phonetic = self.phonetic.convert(&raw);
+
+        let mut candidates: Vec<Suggestion> = Vec::new();
+        let mut exact_autocorrect = false;
+
+        if self.config.autocorrect_enabled {
+            if let Some(ac) = self.autocorrect.lookup(&raw, middle) {
+                if ac.exact {
+                    exact_autocorrect = true;
+                    candidates.push(Suggestion {
+                        word: ac.text,
+                        frequency: u32::MAX,
+                        source: SuggestionSource::Autocorrect,
+                    });
+                } else {
+                    candidates.push(Suggestion {
+                        word: format!("{begin_bn}{}{end_bn}", ac.text),
+                        frequency: u32::MAX,
+                        source: SuggestionSource::Autocorrect,
+                    });
+                }
+            }
+        }
+
+        if self.config.suggestions_enabled && !middle.is_empty() && !exact_autocorrect {
+            let middle_bn = self.phonetic.convert(middle);
+            let raw_suggestions = self.suggestions.suggest(
+                &middle_bn,
+                Some(middle),
+                Some(&self.phonetic),
+                self.config.suggestion_limit.max(1),
+            );
+            for mut item in raw_suggestions {
+                if !self.config.suffix_enabled && item.source == SuggestionSource::SuffixInflection
+                {
+                    continue;
+                }
+                if !begin_bn.is_empty() || !end_bn.is_empty() {
+                    item.word = format!("{begin_bn}{}{end_bn}", item.word);
+                }
+                if !candidates.iter().any(|c| c.word == item.word) {
+                    candidates.push(item);
+                }
+            }
+        }
+
+        if !exact_phonetic.is_empty() && !candidates.iter().any(|c| c.word == exact_phonetic) {
+            candidates.push(Suggestion {
+                word: exact_phonetic,
+                frequency: 0,
+                source: SuggestionSource::PhoneticExact,
+            });
+        }
+
+        // Check learned user selection (including suffix-inherited root selections).
+        let mut selected_idx = 0;
+        if self.config.suggestions_enabled && !middle.is_empty() && !exact_autocorrect {
+            if let Some(learned_middle) = self.lookup_learned_selection(middle) {
+                let learned_full = format!("{begin_bn}{learned_middle}{end_bn}");
+                if let Some(pos) = candidates.iter().position(|c| c.word == learned_full) {
+                    selected_idx = pos;
+                } else {
+                    candidates.insert(
+                        0,
+                        Suggestion {
+                            word: learned_full,
+                            frequency: u32::MAX,
+                            source: SuggestionSource::UserLearned,
+                        },
+                    );
+                    selected_idx = 0;
+                }
+            }
+        }
+
+        candidates.truncate(self.config.suggestion_limit.max(1));
+        if selected_idx >= candidates.len() {
+            selected_idx = 0;
+        }
+
+        self.active_candidates = candidates.clone();
+        self.selected_index = selected_idx;
+
+        let preedit = self.current_preedit();
+        let emitted_suggestions = if self.config.suggestions_enabled {
+            candidates
+        } else {
+            Vec::new()
+        };
+
+        KeyAction {
+            preedit,
+            commit: None,
+            suggestions: emitted_suggestions,
+            selected_index: selected_idx,
+            auxiliary: raw,
+            consumed: true,
+        }
+    }
+
+    fn resolve_active_word_and_clear(&mut self) -> (String, bool) {
+        let was_autocorrect = self
+            .active_candidates
+            .get(self.selected_index)
+            .is_some_and(|s| s.source == SuggestionSource::Autocorrect);
+        let text = if !self.roman_buffer.is_empty() {
+            self.active_candidates
+                .get(self.selected_index)
+                .map(|s| s.word.clone())
+                .unwrap_or_else(|| self.phonetic.convert(&self.roman_buffer))
+        } else {
+            String::new()
+        };
+        if !self.roman_buffer.is_empty() && !text.is_empty() {
+            self.record_selection_for_current(&text);
+        }
+        self.roman_buffer.clear();
+        self.active_candidates.clear();
+        self.selected_index = 0;
+        (text, was_autocorrect)
+    }
+
+    fn lookup_learned_selection(&self, middle: &str) -> Option<String> {
+        let lower = middle.to_ascii_lowercase();
+        if let Some(saved) = self.selections.get(middle).or_else(|| self.selections.get(&lower)) {
+            return Some(saved.clone());
+        }
+        if self.config.suffix_enabled {
+            for (stem_roman, suffix_bangla) in self.suffixes.split_candidates(middle) {
+                let stem_lower = stem_roman.to_ascii_lowercase();
+                if let Some(base_bangla) = self
+                    .selections
+                    .get(stem_roman)
+                    .or_else(|| self.selections.get(&stem_lower))
+                {
+                    return Some(self.suffixes.attach_suffix(base_bangla, suffix_bangla));
+                }
+            }
+        }
+        None
+    }
+
+    fn record_selection_for_current(&mut self, full_word: &str) {
+        let (_, middle, _) = separate_padding(&self.roman_buffer);
+        if middle.is_empty() {
+            return;
+        }
+        // Only persist selections that differ from default exact phonetic or come from explicit choice.
+        let exact_middle = self.phonetic.convert(middle);
+        if full_word != exact_middle || self.selections.contains_key(&middle.to_ascii_lowercase()) {
+            self.selections
+                .insert(middle.to_ascii_lowercase(), full_word.to_string());
+        }
+    }
+
+    fn record_commit_stats(&mut self, committed: &str, was_autocorrect: bool) {
+        let trimmed = committed.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        self.stats.words_committed += 1;
+        self.stats.bangla_chars_committed += trimmed
+            .chars()
+            .filter(|&ch| UnicodeUtils::is_bangla_char(ch))
+            .count() as u64;
+        if was_autocorrect {
+            self.stats.autocorrects_applied += 1;
+        }
     }
 
     fn unconsumed(&self) -> KeyAction {
@@ -310,6 +719,8 @@ impl KeyMySession {
             preedit: self.current_preedit(),
             commit: None,
             suggestions: Vec::new(),
+            selected_index: 0,
+            auxiliary: self.roman_buffer.clone(),
             consumed: false,
         }
     }
@@ -410,6 +821,7 @@ mod tests {
             assert!(act.consumed);
         }
         assert_eq!(session.current_preedit(), "আমি");
+        assert_eq!(session.current_auxiliary(), "ami");
 
         // Backspace removes 'i' from roman buffer -> preedit becomes "আম".
         let bs = session.backspace();
@@ -422,5 +834,74 @@ mod tests {
         let committed = session.process_key(" ", KeyModifiers::default());
         assert_eq!(committed.commit.as_deref(), Some("আমি "));
         assert!(committed.preedit.is_empty());
+    }
+
+    #[test]
+    fn autocorrect_emoticons_and_loanwords_work() {
+        let mut session = KeyMySession::new().expect("session");
+
+        // Smiley :) should be preserved verbatim.
+        let _ = session.process_key(":", KeyModifiers::default());
+        let act = session.process_key(")", KeyModifiers::default());
+        assert_eq!(act.preedit, ":)");
+        assert_eq!(session.commit().as_deref(), Some(":)"));
+
+        // English tech term -> Bangla via autocorrect.
+        for ch in ["f", "a", "c", "e", "b", "o", "o", "k"] {
+            let _ = session.process_key(ch, KeyModifiers::default());
+        }
+        assert_eq!(session.current_preedit(), "ফেসবুক");
+        assert_eq!(session.commit().as_deref(), Some("ফেসবুক"));
+        assert_eq!(session.stats().autocorrects_applied, 1);
+    }
+
+    #[test]
+    fn adaptive_selection_and_suffix_inheritance_work() {
+        let mut session = KeyMySession::new().expect("session");
+
+        for ch in ["a", "m"] {
+            let _ = session.process_key(ch, KeyModifiers::default());
+        }
+        let chosen = session.select_suggestion("আমার");
+        assert_eq!(chosen, "আমার");
+
+        // Next time "am" is typed, "আমার" is automatically highlighted.
+        for ch in ["a", "m"] {
+            let _ = session.process_key(ch, KeyModifiers::default());
+        }
+        assert_eq!(session.current_preedit(), "আমার");
+
+        // Export & import preserves learned mapping.
+        let json = session.export_selections_json().expect("export");
+        let mut session2 = KeyMySession::new().expect("session2");
+        session2.import_selections_json(&json).expect("import");
+        for ch in ["a", "m"] {
+            let _ = session2.process_key(ch, KeyModifiers::default());
+        }
+        assert_eq!(session2.current_preedit(), "আমার");
+
+        // Suffix inheritance: "desh" -> "দেশ", then "desher" inherits "দেশের".
+        session2.reset();
+        for ch in ["d", "e", "s", "h"] {
+            let _ = session2.process_key(ch, KeyModifiers::default());
+        }
+        let _ = session2.select_suggestion("দেশ");
+        for ch in ["d", "e", "s", "h", "e", "r"] {
+            let _ = session2.process_key(ch, KeyModifiers::default());
+        }
+        assert_eq!(session2.current_preedit(), "দেশের");
+    }
+
+    #[test]
+    fn ascii_digits_and_english_passthrough_modes() {
+        let mut session = KeyMySession::new().expect("session");
+
+        session.config_mut().ascii_digits = true;
+        let d = session.process_key("5", KeyModifiers::default());
+        assert!(!d.consumed);
+
+        assert!(session.toggle_english_passthrough());
+        let p = session.process_key("a", KeyModifiers::default());
+        assert!(!p.consumed);
     }
 }

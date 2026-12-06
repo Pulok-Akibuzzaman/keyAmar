@@ -1,8 +1,119 @@
 //! GVariant-compatible IBus D-Bus serializable wrappers (`IBusText`, `IBusAttrList`,
-//! `IBusLookupTable`) built on `zbus::zvariant`.
+//! `IBusLookupTable`, `IBusProperty`, `IBusPropList`) built on `zbus::zvariant`.
 
 use std::collections::HashMap;
 use zbus::zvariant::{OwnedValue, StructureBuilder, Value};
+
+/// IBus property types from `<ibusproperty.h>`.
+#[allow(dead_code)]
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IBusPropType {
+    Normal = 0,
+    Toggle = 1,
+    Radio = 2,
+    Menu = 3,
+    Separator = 4,
+}
+
+/// IBus property states from `<ibusproperty.h>`.
+#[repr(u32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IBusPropState {
+    Unchecked = 0,
+    Checked = 1,
+}
+
+/// High-level descriptor used to construct serialized `IBusProperty` items.
+#[derive(Debug, Clone)]
+pub struct IBusPropertySpec {
+    pub key: String,
+    pub prop_type: IBusPropType,
+    pub label: String,
+    pub icon: String,
+    pub tooltip: String,
+    pub sensitive: bool,
+    pub visible: bool,
+    pub state: IBusPropState,
+    pub symbol: String,
+    pub sub_props: Vec<IBusPropertySpec>,
+}
+
+impl IBusPropertySpec {
+    pub fn toggle(key: &str, label: &str, tooltip: &str, checked: bool) -> Self {
+        Self {
+            key: key.to_string(),
+            prop_type: IBusPropType::Toggle,
+            label: label.to_string(),
+            icon: String::new(),
+            tooltip: tooltip.to_string(),
+            sensitive: true,
+            visible: true,
+            state: if checked {
+                IBusPropState::Checked
+            } else {
+                IBusPropState::Unchecked
+            },
+            symbol: String::new(),
+            sub_props: Vec::new(),
+        }
+    }
+
+    pub fn radio(key: &str, label: &str, tooltip: &str, checked: bool) -> Self {
+        Self {
+            key: key.to_string(),
+            prop_type: IBusPropType::Radio,
+            label: label.to_string(),
+            icon: String::new(),
+            tooltip: tooltip.to_string(),
+            sensitive: true,
+            visible: true,
+            state: if checked {
+                IBusPropState::Checked
+            } else {
+                IBusPropState::Unchecked
+            },
+            symbol: String::new(),
+            sub_props: Vec::new(),
+        }
+    }
+
+    pub fn menu(
+        key: &str,
+        label: &str,
+        symbol: &str,
+        tooltip: &str,
+        sub_props: Vec<IBusPropertySpec>,
+    ) -> Self {
+        Self {
+            key: key.to_string(),
+            prop_type: IBusPropType::Menu,
+            label: label.to_string(),
+            icon: String::new(),
+            tooltip: tooltip.to_string(),
+            sensitive: true,
+            visible: true,
+            state: IBusPropState::Unchecked,
+            symbol: symbol.to_string(),
+            sub_props,
+        }
+    }
+
+    pub fn separator() -> Self {
+        Self {
+            key: String::new(),
+            prop_type: IBusPropType::Separator,
+            label: String::new(),
+            icon: String::new(),
+            tooltip: String::new(),
+            sensitive: true,
+            visible: true,
+            state: IBusPropState::Unchecked,
+            symbol: String::new(),
+            sub_props: Vec::new(),
+        }
+    }
+}
 
 fn empty_attr_list_value() -> Value<'static> {
     let attrs: Vec<Value<'static>> = Vec::new();
@@ -28,7 +139,39 @@ fn ibus_text_value(text: &str) -> Value<'static> {
     Value::from(structure)
 }
 
-/// Builds a serialized `IBusText` variant (`(sa{sv}sv)`) for `CommitText` / `UpdatePreeditText`.
+fn ibus_prop_list_value(props: &[IBusPropertySpec]) -> Value<'static> {
+    let empty_map: HashMap<String, Value<'static>> = HashMap::new();
+    let prop_vals: Vec<Value<'static>> = props.iter().map(ibus_property_value).collect();
+    let structure = StructureBuilder::new()
+        .add_field("IBusPropList")
+        .add_field(empty_map)
+        .add_field(prop_vals)
+        .build()
+        .expect("valid IBusPropList structure");
+    Value::from(structure)
+}
+
+fn ibus_property_value(spec: &IBusPropertySpec) -> Value<'static> {
+    let empty_map: HashMap<String, Value<'static>> = HashMap::new();
+    let structure = StructureBuilder::new()
+        .add_field("IBusProperty")
+        .add_field(empty_map)
+        .add_field(spec.key.clone())
+        .add_field(spec.prop_type as u32)
+        .add_field(ibus_text_value(&spec.label))
+        .add_field(spec.icon.clone())
+        .add_field(ibus_text_value(&spec.tooltip))
+        .add_field(spec.sensitive)
+        .add_field(spec.visible)
+        .add_field(spec.state as u32)
+        .add_field(ibus_prop_list_value(&spec.sub_props))
+        .add_field(ibus_text_value(&spec.symbol))
+        .build()
+        .expect("valid IBusProperty structure");
+    Value::from(structure)
+}
+
+/// Builds a serialized `IBusText` variant (`(sa{sv}sv)`) for `CommitText` / `UpdatePreeditText` / `UpdateAuxiliaryText`.
 pub fn ibus_text(text: &str) -> OwnedValue {
     ibus_text_value(text)
         .try_to_owned()
@@ -36,11 +179,23 @@ pub fn ibus_text(text: &str) -> OwnedValue {
 }
 
 /// Builds a serialized `IBusLookupTable` variant for IBus's native candidate popup.
-pub fn ibus_lookup_table(candidates: &[String], page_size: u32, cursor_pos: u32) -> OwnedValue {
+pub fn ibus_lookup_table(
+    candidates: &[String],
+    page_size: u32,
+    cursor_pos: u32,
+    orientation: i32,
+    show_labels: bool,
+) -> OwnedValue {
     let empty_map: HashMap<String, Value<'static>> = HashMap::new();
     let candidate_vals: Vec<Value<'static>> = candidates.iter().map(|w| ibus_text_value(w)).collect();
     let labels: Vec<Value<'static>> = (1..=candidates.len())
-        .map(|idx| ibus_text_value(&format!("{idx}.")))
+        .map(|idx| {
+            if show_labels {
+                ibus_text_value(&format!("{idx}."))
+            } else {
+                ibus_text_value("")
+            }
+        })
         .collect();
 
     let structure = StructureBuilder::new()
@@ -50,7 +205,7 @@ pub fn ibus_lookup_table(candidates: &[String], page_size: u32, cursor_pos: u32)
         .add_field(cursor_pos)
         .add_field(true) // cursor_visible
         .add_field(true) // round
-        .add_field(0i32) // orientation: 0 = horizontal/system default
+        .add_field(orientation) // 0 = horizontal, 1 = vertical
         .add_field(candidate_vals)
         .add_field(labels)
         .build()
@@ -59,4 +214,11 @@ pub fn ibus_lookup_table(candidates: &[String], page_size: u32, cursor_pos: u32)
     Value::from(structure)
         .try_to_owned()
         .expect("owned IBusLookupTable")
+}
+
+/// Builds a serialized `IBusPropList` variant for `RegisterProperties`.
+pub fn ibus_prop_list(props: &[IBusPropertySpec]) -> OwnedValue {
+    ibus_prop_list_value(props)
+        .try_to_owned()
+        .expect("owned IBusPropList")
 }
