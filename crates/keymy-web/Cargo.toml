@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "WebAssembly bindings for KeyMy browser keyboard widget. Zero fetch/XHR/WebSocket calls."
+description = "WebAssembly bindings for KeyMy offline browser keyboard widget. Zero runtime network calls."
 
 [lib]
 crate-type = ["cdylib", "rlib"]

@@ -22,7 +22,16 @@ jobs:
       - name: Privacy Binary Audit (Verify NO WinSock/WinHTTP/WinINet imports)
         shell: cmd
         run: |
-          dumpbin /IMPORTS target\release\keymy_windows.dll | findstr /I "ws2_32 winhttp wininet" && exit /b 1 || echo "OK: zero network DLL imports"
+          if not exist target\release\keymy_windows.dll exit /b 1
+          dumpbin /IMPORTS target\release\keymy_windows.dll > "%TEMP%\keymy_imports.txt"
+          if errorlevel 1 exit /b 1
+          findstr /I "ws2_32 winhttp wininet" "%TEMP%\keymy_imports.txt" >nul
+          if %errorlevel% equ 0 (
+            echo PRIVACY AUDIT FAILED: network DLL import detected
+            exit /b 1
+          )
+          echo OK: zero network DLL imports
+          exit /b 0
 
       - name: Build Portable USB Zip
         shell: pwsh
@@ -35,6 +44,7 @@ jobs:
           $makensis = (Get-Command makensis -ErrorAction SilentlyContinue)?.Source
           if (-not $makensis) { $makensis = "C:\Program Files (x86)\NSIS\makensis.exe" }
           & $makensis installer/windows/keymy.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v4
         with:

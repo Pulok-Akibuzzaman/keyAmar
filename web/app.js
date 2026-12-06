@@ -19,20 +19,24 @@ document.querySelectorAll("[data-sample]").forEach((btn) => {
     const input = document.getElementById("bk-input");
     input.value = "";
     input.focus();
+    KeyMy.reset();
+    let committed = "";
+    let preedit = "";
     for (const ch of btn.dataset.sample) {
       const res = KeyMy.processKey(ch, false, false, false);
       if (res.commit) {
-        input.value += res.commit;
+        committed += res.commit;
+        preedit = "";
       } else if (res.preedit) {
-        const idx = input.value.lastIndexOf(" ");
-        input.value = (idx === -1 ? "" : input.value.slice(0, idx + 1)) + res.preedit;
+        preedit = res.preedit;
       }
     }
     const tail = KeyMy.processKey(" ", false, false, false);
     if (tail.commit) {
-      const idx = input.value.lastIndexOf(" ");
-      input.value = (idx === -1 ? "" : input.value.slice(0, idx + 1)) + tail.commit.trim();
+      committed += tail.commit.trimEnd();
+      preedit = "";
     }
+    input.value = committed + preedit;
   });
 });
 
