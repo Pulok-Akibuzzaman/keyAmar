@@ -1,9 +1,6 @@
 name: Build Linux Packages (IBus, Fcitx5, DEB, RPM, AUR)
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 jobs:

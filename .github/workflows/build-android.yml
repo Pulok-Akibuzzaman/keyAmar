@@ -1,9 +1,6 @@
 name: Build Android APK (F-Droid & No-INTERNET Audit)
 
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
