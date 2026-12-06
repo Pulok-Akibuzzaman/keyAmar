@@ -78,7 +78,7 @@ cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 -o android/app/src/main/j
 
 ---
 
-## Documentation
+## Documentation & Credits
 
 - [Complete Architecture & Implementation Plan (Sections 1–14)](docs/ARCHITECTURE.md)
 - [Windows TSF IME Guide](docs/WINDOWS_TSF.md)
@@ -87,3 +87,4 @@ cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 -o android/app/src/main/j
 - [Web WASM, Service Worker & CSP Guide](docs/WEB_WASM_CSP.md)
 - [Bangla Unicode Reference (`U+0980–U+09FF`)](docs/UNICODE_BANGLA.md)
 - [Privacy Policy & Audit Guide](PRIVACY.md)
+- [Credits & Acknowledgments](CREDITS.md) — full attribution to Avro Keyboard, jsAvroPhonetic, ibus-avro, OpenBangla, bijoyLinux, Ridmik, Ekushey/Probhat, BCC, and open-source crates

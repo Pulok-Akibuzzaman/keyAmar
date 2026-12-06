@@ -49,10 +49,11 @@ flowchart TB
 
 ---
 
-## 4. Platform Guides
+## 4. Platform Guides & Credits
 
 - [Windows TSF IME & Portable Guide](WINDOWS_TSF.md)
 - [Linux IBus & Fcitx5 Guide](LINUX_IBUS_FCITX5.md)
 - [Android JNI & F-Droid Guide](ANDROID_JNI_FDROID.md)
 - [Web WASM, Service Worker & CSP Guide](WEB_WASM_CSP.md)
 - [Bangla Unicode Block (`U+0980–U+09FF`) Reference](UNICODE_BANGLA.md)
+- [Credits & Acknowledgments](../CREDITS.md)
