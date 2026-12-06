@@ -45,7 +45,7 @@ impl UnicodeUtils {
     #[must_use]
     pub const fn is_bangla_char(ch: char) -> bool {
         let code = ch as u32;
-        (BANGLA_BLOCK_START..=BANGLA_BLOCK_END).contains(&code)
+        matches!(code, BANGLA_BLOCK_START..=BANGLA_BLOCK_END)
     }
 
     /// Returns `true` if `ch` is an independent Bangla vowel (`অ`..`ঔ`).
@@ -59,7 +59,7 @@ impl UnicodeUtils {
     pub const fn is_consonant(ch: char) -> bool {
         matches!(
             ch,
-            'ক'..='ন' | 'প'..='র' | 'ল' | 'শ'..='হ' | 'ড়' | 'ঢ়' | 'য়' | 'ৎ'
+            'ক'..='ন' | 'প'..='র' | 'ল' | 'শ'..='হ' | '\u{09DC}' | '\u{09DD}' | '\u{09DF}' | 'ৎ'
         )
     }
 

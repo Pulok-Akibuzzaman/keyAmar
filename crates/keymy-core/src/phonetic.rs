@@ -139,7 +139,7 @@ impl PhoneticEngine {
 
         // Preserve relative priority among equal-length patterns while ensuring
         // longer sequences (`kSh`, `kkh`, `ngg`, `ch`) are always checked first.
-        patterns.sort_by(|a, b| b.find.len().cmp(&a.find.len()));
+        patterns.sort_by_key(|a| std::cmp::Reverse(a.find.len()));
 
         Ok(Self {
             name: raw.name,

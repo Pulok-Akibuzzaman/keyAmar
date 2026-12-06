@@ -60,7 +60,7 @@ impl ITfTextInputProcessor_Impl for KeyMyTextService_Impl {
         let Some(tm) = ptim.as_ref() else {
             return Ok(());
         };
-        let sink = self.as_interface_ref::<ITfKeyEventSink>().to_owned();
+        let sink = ComObjectInterface::<ITfKeyEventSink>::as_interface_ref(self).to_owned();
         let km = KeyMyTextService::keystroke_mgr(tm)?;
         unsafe {
             km.AdviseKeyEventSink(tid, &sink, true)?;
@@ -145,7 +145,7 @@ impl ITfKeyEventSink_Impl for KeyMyTextService_Impl {
         let client_id = self.state.borrow().client_id;
         let session: ITfEditSession = KeyMyEditSession {
             context: context.clone(),
-            service: self.as_interface_ref::<ITfTextInputProcessor>().to_owned(),
+            service: ComObjectInterface::<ITfTextInputProcessor>::as_interface_ref(self).to_owned(),
             commit_text: action.commit,
             preedit_text: action.preedit.clone(),
         }

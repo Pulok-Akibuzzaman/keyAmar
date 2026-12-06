@@ -40,9 +40,9 @@ impl PrivacyGuard {
     /// Verifies at compile time (`const fn`) that offline guarantees hold.
     #[must_use]
     pub const fn assert_offline_build() -> PrivacyAssertion {
-        assert!(cfg!(feature = "offline-only"));
-        assert!(!cfg!(feature = "network"));
-        assert!(!cfg!(feature = "telemetry"));
+        const { assert!(cfg!(feature = "offline-only")) };
+        const { assert!(!cfg!(feature = "network")) };
+        const { assert!(!cfg!(feature = "telemetry")) };
         PrivacyAssertion { _private: () }
     }
 

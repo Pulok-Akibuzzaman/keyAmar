@@ -185,7 +185,7 @@ impl SuggestionEngine {
                 break;
             }
         }
-        matches.sort_by(|a, b| b.frequency.cmp(&a.frequency));
+        matches.sort_by_key(|a| std::cmp::Reverse(a.frequency));
         matches.truncate(max_collect);
         matches
     }
