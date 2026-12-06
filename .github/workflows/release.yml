@@ -1,0 +1,32 @@
+name: Bundle GitHub Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    needs: []
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check bans licenses sources
+      - name: Package source layouts & dictionary checksums
+        run: |
+          mkdir -p release-assets
+          tar -czf release-assets/banglakey-layouts-and-dict-${{ github.ref_name }}.tar.gz layouts/ dictionary/ PRIVACY.md
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/*
+            PRIVACY.md
+          generate_release_notes: true

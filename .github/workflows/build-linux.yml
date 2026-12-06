@@ -1,0 +1,45 @@
+name: Build Linux Packages (IBus, Fcitx5, DEB, RPM, AUR)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux IME & packaging toolchains
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libfcitx5core-dev pkg-config rpm flatpak-builder
+          cargo install cargo-deb --locked
+
+      - name: Build IBus & Fcitx5 Rust targets
+        run: |
+          cargo build --release -p banglakey-linux-ibus
+          cargo build --release -p banglakey-linux-fcitx5
+
+      - name: Build Fcitx5 C++ Addon Shim
+        run: |
+          cmake -S linux/fcitx5 -B build/fcitx5 -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build/fcitx5 -j"$(nproc)"
+
+      - name: Build .deb package via cargo-deb
+        run: |
+          cargo deb -p banglakey-linux-ibus --no-build --output dist/
+
+      - name: Package AUR PKGBUILD & Flatpak manifest artifact
+        run: |
+          mkdir -p dist/packaging
+          cp linux/packaging/aur/PKGBUILD dist/packaging/
+          cp linux/packaging/rpm/banglakey.spec dist/packaging/
+          cp linux/packaging/flatpak/org.banglakey.BanglaKey.yml dist/packaging/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banglakey-linux-packages
+          path: dist/

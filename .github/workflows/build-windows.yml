@@ -1,0 +1,42 @@
+name: Build Windows IME (TSF + Portable)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build Windows TSF DLL & Portable EXE
+        run: cargo build --release -p banglakey-windows
+
+      - name: Privacy Binary Audit (Verify NO WinSock/WinHTTP/WinINet imports)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          dumpbin /IMPORTS target\release\banglakey_windows.dll | findstr /I "ws2_32 winhttp wininet" && exit /b 1 || echo "OK: zero network DLL imports"
+
+      - name: Build Portable USB Zip
+        shell: pwsh
+        run: ./installer/windows/build-portable.ps1
+
+      - name: Build NSIS Installer
+        run: |
+          choco install nsis -y
+          makensis installer/windows/banglakey.nsi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banglakey-windows-x64
+          path: |
+            target/release/banglakey_windows.dll
+            dist/BanglaKey-Portable-*-x64.zip
+            installer/windows/BanglaKey-Setup-*.exe

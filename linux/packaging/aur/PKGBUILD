@@ -1,0 +1,37 @@
+# Maintainer: Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>
+pkgname=banglakey
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="100% offline, privacy-first Bangla keyboard suite for IBus and Fcitx5"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Pulok-Akibuzzaman/keyMy"
+license=('MIT' 'Apache-2.0')
+depends=('ibus')
+optdepends=('fcitx5: Fcitx5 input method addon support')
+makedepends=('cargo' 'cmake' 'fcitx5')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "keyMy-$pkgver"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "keyMy-$pkgver"
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release -p banglakey-linux-ibus -p banglakey-linux-fcitx5
+  cmake -S linux/fcitx5 -B build-fcitx5 -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build-fcitx5
+}
+
+package() {
+  cd "keyMy-$pkgver"
+  install -Dm755 target/release/banglakey-ibus "$pkgdir/usr/libexec/banglakey-ibus"
+  install -Dm644 linux/ibus/banglakey.xml "$pkgdir/usr/share/ibus/component/banglakey.xml"
+  install -Dm644 linux/banglakey-settings.desktop "$pkgdir/usr/share/applications/banglakey-settings.desktop"
+  install -Dm644 PRIVACY.md "$pkgdir/usr/share/doc/$pkgname/PRIVACY.md"
+  install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+  install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+  DESTDIR="$pkgdir" cmake --install build-fcitx5
+}

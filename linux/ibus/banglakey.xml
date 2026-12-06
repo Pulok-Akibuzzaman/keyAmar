@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+  <name>org.freedesktop.IBus.BanglaKey</name>
+  <description>BanglaKey Offline Privacy Bangla Input Method</description>
+  <exec>/usr/libexec/banglakey-ibus --ibus</exec>
+  <version>0.1.0</version>
+  <author>Pulok Akibuzzaman and BanglaKey Contributors</author>
+  <license>MIT OR Apache-2.0</license>
+  <homepage>https://github.com/Pulok-Akibuzzaman/keyMy</homepage>
+  <textdomain>banglakey</textdomain>
+
+  <engines>
+    <engine>
+      <name>banglakey-avro</name>
+      <language>bn</language>
+      <license>MIT OR Apache-2.0</license>
+      <author>BanglaKey Contributors</author>
+      <layout>us</layout>
+      <longname>BanglaKey (Avro Phonetic)</longname>
+      <description>100% offline phonetic Bangla typing</description>
+      <rank>90</rank>
+    </engine>
+    <engine>
+      <name>banglakey-bijoy</name>
+      <language>bn</language>
+      <license>MIT OR Apache-2.0</license>
+      <author>BanglaKey Contributors</author>
+      <layout>us</layout>
+      <longname>BanglaKey (Bijoy Classic)</longname>
+      <description>100% offline Bijoy Classic Unicode layout</description>
+      <rank>80</rank>
+    </engine>
+    <engine>
+      <name>banglakey-probhat</name>
+      <language>bn</language>
+      <license>MIT OR Apache-2.0</license>
+      <author>BanglaKey Contributors</author>
+      <layout>us</layout>
+      <longname>BanglaKey (Probhat)</longname>
+      <description>100% offline Probhat Bangla layout</description>
+      <rank>70</rank>
+    </engine>
+    <engine>
+      <name>banglakey-national</name>
+      <language>bn</language>
+      <license>MIT OR Apache-2.0</license>
+      <author>BanglaKey Contributors</author>
+      <layout>us</layout>
+      <longname>BanglaKey (National Jatiya)</longname>
+      <description>100% offline National Jatiya layout</description>
+      <rank>60</rank>
+    </engine>
+  </engines>
+</component>

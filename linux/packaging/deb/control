@@ -1,0 +1,11 @@
+Package: banglakey-ibus
+Version: 0.1.0
+Section: utils
+Priority: optional
+Architecture: amd64
+Depends: libc6, ibus
+Maintainer: Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>
+Homepage: https://github.com/Pulok-Akibuzzaman/keyMy
+Description: 100% offline, privacy-first Bangla keyboard for Linux IBus
+ BanglaKey provides Avro Phonetic, Bijoy Classic, Probhat, and National (Jatiya)
+ Bangla input methods powered by Rust with zero network access or telemetry.

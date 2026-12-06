@@ -1,0 +1,39 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# Windows
+*.exe
+*.dll
+*.pdb
+*.msi
+*.wixobj
+*.wixpdb
+
+# Linux packaging
+*.deb
+*.rpm
+*.pkg.tar.zst
+/build/
+
+# Android
+android/.gradle/
+android/local.properties
+android/**/build/
+android/.idea/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Web / WASM
+web/pkg/
+web/node_modules/
+*.wasm
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp

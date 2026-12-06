@@ -1,0 +1,20 @@
+{
+  "name": "@banglakey/widget",
+  "version": "0.1.0",
+  "description": "100% offline, privacy-first Bangla (Bengali) WebAssembly keyboard widget. Zero tracking, zero runtime network calls.",
+  "main": "banglakey-widget.js",
+  "module": "banglakey-widget.js",
+  "files": [
+    "banglakey-widget.js",
+    "banglakey-widget.css",
+    "sw.js",
+    "pkg/"
+  ],
+  "keywords": ["bangla", "bengali", "keyboard", "ime", "wasm", "offline", "privacy"],
+  "license": "(MIT OR Apache-2.0)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Pulok-Akibuzzaman/keyMy.git"
+  },
+  "dependencies": {}
+}

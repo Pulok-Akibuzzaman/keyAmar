@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Pulok-Akibuzzaman/keyMy/layouts/schema.json",
+  "title": "BanglaKey Fixed Keyboard Layout Schema",
+  "description": "Schema for fixed Bangla keyboard layouts (Bijoy Classic, Probhat, National/Jatiya, and user custom layouts).",
+  "type": "object",
+  "required": ["id", "name", "version", "kind", "kar_reordering", "normal"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$",
+      "description": "Unique lowercase identifier (e.g. 'bijoy-classic', 'probhat', 'national-jatiya')"
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable layout name"
+    },
+    "author": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["fixed"]
+    },
+    "kar_reordering": {
+      "type": "string",
+      "enum": ["logical", "visual_before_consonant"],
+      "description": "'visual_before_consonant' reorders pre-base kars (ি, ে, ৈ) typed before a consonant into logical Unicode order; 'logical' writes directly."
+    },
+    "hasanta_key": {
+      "type": ["string", "null"],
+      "description": "Key producing hasanta (্) for conjunct composition"
+    },
+    "reph_key": {
+      "type": ["string", "null"],
+      "description": "Optional key or shifted key producing র্ prefix/reph"
+    },
+    "normal": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Unshifted key label (e.g. 'a', 'b', '1', ';') to Bangla Unicode string"
+    },
+    "shift": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Shifted key label (e.g. 'A', 'B', '!', ':') to Bangla Unicode string"
+    },
+    "alt_gr": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "AltGr / Option layer mappings"
+    },
+    "shift_alt_gr": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Shift + AltGr layer mappings"
+    }
+  },
+  "additionalProperties": false
+}

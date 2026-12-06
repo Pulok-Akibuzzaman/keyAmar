@@ -1,0 +1,17 @@
+[Unit]
+Description=BanglaKey Offline IBus Engine Daemon
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/banglakey-ibus --ibus
+Restart=on-failure
+RestartSec=2
+# Systemd sandboxing: enforce NO network namespace / AF_INET access at OS level!
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,18 @@
+[package]
+name = "banglakey-linux-fcitx5"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Linux Fcitx5 input method engine bridging Fcitx5 C++ Addon API to panic-safe Rust FFI over banglakey-core."
+
+[lib]
+name = "banglakey_fcitx5"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+banglakey-core.workspace = true
+
+[build-dependencies]
+# Optional C++ shim compilation handled by linux/fcitx5/CMakeLists.txt or FCITX5_BUILD_SHIM=1.

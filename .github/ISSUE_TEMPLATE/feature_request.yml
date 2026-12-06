@@ -1,0 +1,19 @@
+name: Feature Request
+description: Propose a new layout, phonetic rule, or offline enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the feature or keyboard layout improvement.
+    validations:
+      required: true
+  - type: checkboxes
+    id: offline_confirm
+    attributes:
+      label: Offline & Zero-Data-Collection Check
+      options:
+        - label: This proposal maintains 100% offline operation with zero network calls and zero telemetry.
+          required: true

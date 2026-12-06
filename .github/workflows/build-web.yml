@@ -1,0 +1,45 @@
+name: Build WebAssembly Widget
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install wasm-pack & build WASM bundle
+        run: |
+          cargo install wasm-pack --locked
+          wasm-pack build crates/banglakey-web --release --target web --out-dir ../../web/pkg
+
+      - name: Privacy Audit — Assert zero network calls in JS widget & WASM glue
+        run: |
+          if grep -rnE "fetch\(|XMLHttpRequest|WebSocket|sendBeacon" web/banglakey-widget.js; then
+            echo "PRIVACY AUDIT FAILED: network APIs found in banglakey-widget.js"
+            exit 1
+          fi
+          if grep -rnE "XMLHttpRequest|WebSocket|sendBeacon" web/pkg/; then
+            echo "PRIVACY AUDIT FAILED: unexpected network APIs found in wasm-pack pkg/"
+            exit 1
+          fi
+          grep -qE "connect-src '(self|none)'" web/index.html
+
+      - name: Verify npm pack succeeds cleanly
+        working-directory: web
+        run: npm pack --dry-run
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banglakey-web-widget
+          path: web/

@@ -1,0 +1,60 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/banglakey-core",
+    "crates/banglakey-windows",
+    "crates/banglakey-linux-ibus",
+    "crates/banglakey-linux-fcitx5",
+    "crates/banglakey-android",
+    "crates/banglakey-web",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Pulok-Akibuzzaman/keyMy"
+homepage = "https://github.com/Pulok-Akibuzzaman/keyMy"
+authors = ["Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>"]
+keywords = ["bangla", "bengali", "ime", "keyboard", "offline"]
+categories = ["text-processing", "localization", "os"]
+
+[workspace.dependencies]
+# Core shared engine (100% offline, zero network deps)
+banglakey-core = { path = "crates/banglakey-core" }
+unicode-normalization = "0.1.26"
+serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
+hashbrown = { version = "0.16.1", default-features = false, features = ["default-hasher"] }
+
+# Windows TSF IME
+windows = { version = "0.62", default-features = false }
+
+# Linux IBus D-Bus (Unix socket IPC only — never TCP/HTTP/TLS)
+zbus = { version = "6.6.0", default-features = false, features = ["tokio"] }
+tokio = { version = "1.44", default-features = false, features = ["rt", "macros", "net", "sync"] }
+
+# Android JNI
+jni = { version = "0.22.4", default-features = false }
+android_logger = "0.15.1"
+ndk = "0.9.0"
+log = "0.4"
+
+# Web / WASM
+wasm-bindgen = "0.2.130"
+js-sys = "0.3.107"
+web-sys = "0.3.107"
+serde-wasm-bindgen = "0.6"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+[profile.dev]
+opt-level = 0
+debug = true

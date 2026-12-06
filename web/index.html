@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!--
+    STRICT OFFLINE CSP:
+    connect-src 'self' permits loading ONLY the same-origin .wasm binary on initial load
+    while blocking all third-party domains. If inlining WASM bytes via initSync(), you can
+    tighten this further to connect-src 'none'.
+  -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:;" />
+  <title>BanglaKey — Offline Privacy Bangla Keyboard Widget</title>
+  <link rel="stylesheet" href="./banglakey-widget.css" />
+</head>
+<body class="bk-page">
+  <main class="bk-demo-container">
+    <header class="bk-demo-header">
+      <h1>BanglaKey (WebAssembly)</h1>
+      <span class="bk-privacy-badge">100% Offline • connect-src 'self' (No External Calls) • Zero Data Collection</span>
+    </header>
+
+    <section class="bk-controls">
+      <label for="bk-layout-select">Layout:</label>
+      <select id="bk-layout-select">
+        <option value="avro-phonetic">Avro Phonetic (ami → আমি)</option>
+        <option value="bijoy-classic">Bijoy Classic</option>
+        <option value="probhat">Probhat (প্রভাত)</option>
+        <option value="national-jatiya">National (Jatiya)</option>
+      </select>
+      <button id="bk-theme-toggle" type="button">Toggle Dark / Light</button>
+    </section>
+
+    <label for="bk-input">Single-line Input:</label>
+    <input id="bk-input" type="text" data-banglakey="true" placeholder="Type 'ami' -> আমি" />
+
+    <label for="bk-textarea">Multiline Editor:</label>
+    <textarea id="bk-textarea" rows="5" data-banglakey="true" placeholder="Type 'ami banglay gan gai'..."></textarea>
+  </main>
+
+  <script type="module">
+    import { BanglaKey } from "./banglakey-widget.js";
+
+    await BanglaKey.init("./pkg/banglakey_web.js");
+    BanglaKey.attachAll("[data-banglakey='true']");
+
+    document.getElementById("bk-layout-select").addEventListener("change", (e) => {
+      BanglaKey.switchLayout(e.target.value);
+    });
+    document.getElementById("bk-theme-toggle").addEventListener("click", () => {
+      BanglaKey.toggleTheme();
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

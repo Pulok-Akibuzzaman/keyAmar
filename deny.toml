@@ -1,0 +1,78 @@
+# cargo-deny configuration (v2) — BanglaKey / keyMy Privacy & Dependency Policy
+# Run with: cargo deny check
+# This policy is enforced on EVERY pull request in CI.
+version = 2
+
+[graph]
+all-features = false
+no-default-features = false
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Zlib",
+    "MPL-2.0",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+# STRICT ZERO-NETWORK / ZERO-TELEMETRY CRATE DENYLIST
+# Any PR introducing a crate below into the dependency tree fails CI immediately.
+deny = [
+    # HTTP clients & servers
+    { crate = "reqwest", reason = "Zero-network guarantee: HTTP clients are strictly forbidden" },
+    { crate = "hyper", reason = "Zero-network guarantee: HTTP transport is strictly forbidden" },
+    { crate = "hyper-util", reason = "Zero-network guarantee: HTTP transport is strictly forbidden" },
+    { crate = "ureq", reason = "Zero-network guarantee: HTTP clients are strictly forbidden" },
+    { crate = "surf", reason = "Zero-network guarantee: HTTP clients are strictly forbidden" },
+    { crate = "isahc", reason = "Zero-network guarantee: HTTP clients are strictly forbidden" },
+    { crate = "attohttpc", reason = "Zero-network guarantee: HTTP clients are strictly forbidden" },
+    { crate = "curl", reason = "Zero-network guarantee: libcurl bindings are strictly forbidden" },
+    { crate = "curl-sys", reason = "Zero-network guarantee: libcurl bindings are strictly forbidden" },
+    { crate = "h2", reason = "Zero-network guarantee: HTTP/2 protocol crates are forbidden" },
+    { crate = "h3", reason = "Zero-network guarantee: HTTP/3 protocol crates are forbidden" },
+    { crate = "quinn", reason = "Zero-network guarantee: QUIC network crates are forbidden" },
+
+    # TLS / Cryptography network stacks
+    { crate = "rustls", reason = "Zero-network guarantee: TLS stacks are forbidden in offline IME" },
+    { crate = "native-tls", reason = "Zero-network guarantee: TLS stacks are forbidden in offline IME" },
+    { crate = "openssl", reason = "Zero-network guarantee: OpenSSL network stack is forbidden" },
+    { crate = "openssl-sys", reason = "Zero-network guarantee: OpenSSL network stack is forbidden" },
+    { crate = "webpki", reason = "Zero-network guarantee: TLS certificate verification is forbidden" },
+    { crate = "rustls-webpki", reason = "Zero-network guarantee: TLS certificate verification is forbidden" },
+
+    # WebSockets / DNS / RPC
+    { crate = "tungstenite", reason = "Zero-network guarantee: WebSocket clients are forbidden" },
+    { crate = "tokio-tungstenite", reason = "Zero-network guarantee: WebSocket clients are forbidden" },
+    { crate = "hickory-resolver", reason = "Zero-network guarantee: DNS resolution is forbidden" },
+    { crate = "trust-dns-resolver", reason = "Zero-network guarantee: DNS resolution is forbidden" },
+    { crate = "tonic", reason = "Zero-network guarantee: gRPC network stack is forbidden" },
+
+    # Telemetry / Crash reporting / Analytics
+    { crate = "sentry", reason = "Zero-telemetry guarantee: crash reporting SDKs are strictly forbidden" },
+    { crate = "opentelemetry", reason = "Zero-telemetry guarantee: telemetry SDKs are strictly forbidden" },
+    { crate = "tracing-opentelemetry", reason = "Zero-telemetry guarantee: telemetry exporters are forbidden" },
+
+    # Tokio must NEVER be pulled into banglakey-core (only allowed for zbus local Unix IPC in IBus)
+    { crate = "tokio", wrappers = ["banglakey-core", "banglakey-windows", "banglakey-android", "banglakey-web", "banglakey-linux-fcitx5"], reason = "Tokio is restricted exclusively to local D-Bus Unix-socket IPC in banglakey-linux-ibus" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
