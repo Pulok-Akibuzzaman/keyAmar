@@ -13,6 +13,20 @@ document.getElementById("bk-theme-toggle").addEventListener("click", () => {
   KeyMy.toggleTheme();
 });
 
+const vkbToggleBtn = document.getElementById("bk-vkb-toggle");
+function syncVkbButton(enabled) {
+  vkbToggleBtn.textContent = enabled ? "Virtual Keyboard: On" : "Virtual Keyboard: Off";
+  vkbToggleBtn.setAttribute("aria-pressed", String(enabled));
+  vkbToggleBtn.classList.toggle("bk-btn-active", enabled);
+}
+vkbToggleBtn.addEventListener("click", () => {
+  const enabled = KeyMy.toggleVirtualKeyboard();
+  syncVkbButton(enabled);
+});
+window.addEventListener("keymy-vkb-change", (e) => {
+  syncVkbButton(Boolean(e.detail?.enabled));
+});
+
 // Quick sample chips
 document.querySelectorAll("[data-sample]").forEach((btn) => {
   btn.addEventListener("click", () => {

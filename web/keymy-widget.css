@@ -40,7 +40,7 @@ body.bk-dark,
   background: var(--bk-bg);
   color: var(--bk-fg);
   margin: 0;
-  padding: 2rem 1.25rem 19rem;
+  padding: 2rem 1.25rem 8rem;
 }
 
 .bk-demo-container {
@@ -236,7 +236,8 @@ body.bk-dark,
   color: var(--bk-err);
 }
 
-.bk-btn-primary {
+.bk-btn-primary,
+.bk-btn-active {
   background: var(--bk-accent);
   color: #ffffff;
   border-color: transparent;

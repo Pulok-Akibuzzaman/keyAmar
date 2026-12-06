@@ -10,6 +10,7 @@ let preeditStart = null;
 let preeditLen = 0;
 let widgetRoot = null;
 let darkMode = false;
+let virtualKeyboardEnabled = false;
 const localClipboard = [];
 
 export const KeyMy = {
@@ -56,6 +57,32 @@ export const KeyMy = {
     if (widgetRoot) widgetRoot.classList.toggle("bk-dark", darkMode);
   },
 
+  isVirtualKeyboardEnabled() {
+    return virtualKeyboardEnabled;
+  },
+
+  setVirtualKeyboardEnabled(enabled) {
+    virtualKeyboardEnabled = Boolean(enabled);
+    if (virtualKeyboardEnabled) {
+      if (!activeInput) {
+        activeInput = document.querySelector("[data-keymy='true']");
+      }
+      showKeyboard(true);
+    } else {
+      showKeyboard(false);
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("keymy-vkb-change", { detail: { enabled: virtualKeyboardEnabled } })
+      );
+    }
+    return virtualKeyboardEnabled;
+  },
+
+  toggleVirtualKeyboard() {
+    return this.setVirtualKeyboardEnabled(!virtualKeyboardEnabled);
+  },
+
   attachAll(selector = "input[type='text'], textarea") {
     document.querySelectorAll(selector).forEach((el) => this.attach(el));
   },
@@ -66,7 +93,9 @@ export const KeyMy = {
 
     el.addEventListener("focus", () => {
       activeInput = el;
-      showKeyboard(true);
+      if (virtualKeyboardEnabled) {
+        showKeyboard(true);
+      }
     });
 
     el.addEventListener("blur", () => {
@@ -263,7 +292,7 @@ function ensureFloatingKeyboard() {
     const btn = e.target.closest("button");
     if (!btn) return;
     const act = btn.dataset.bkAct;
-    if (act === "close") return showKeyboard(false);
+    if (act === "close") return KeyMy.setVirtualKeyboardEnabled(false);
     if (act === "emoji") {
       widgetRoot.querySelector("#bk-emoji-panel").classList.toggle("bk-hidden");
       widgetRoot.querySelector("#bk-clip-panel").classList.add("bk-hidden");
