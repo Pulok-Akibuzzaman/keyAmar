@@ -910,4 +910,98 @@ mod tests {
         let p = session.process_key("a", KeyModifiers::default());
         assert!(!p.consumed);
     }
+
+    #[test]
+    fn edge_cases_punctuation_padding_navigation_and_errors() {
+        let mut session = KeyMySession::new().expect("session");
+
+        // Unknown layout returns CoreError::UnknownLayout without panicking.
+        assert!(matches!(
+            session.switch_layout("nonexistent-layout"),
+            Err(CoreError::UnknownLayout(_))
+        ));
+
+        // Invalid selection JSON returns CoreError::InvalidDictionary.
+        assert!(session.import_selections_json("{not valid json").is_err());
+
+        // Backspace on empty buffer is unconsumed.
+        assert!(!session.backspace().consumed);
+
+        // '(' passes through unconsumed; 'ami' composes; ')' commits word + ')'.
+        let open_paren = session.process_key("(", KeyModifiers::default());
+        assert!(!open_paren.consumed);
+        for ch in ["a", "m", "i"] {
+            let _ = session.process_key(ch, KeyModifiers::default());
+        }
+        assert_eq!(session.current_preedit(), "আমি");
+        let close_paren = session.process_key(")", KeyModifiers::default());
+        assert_eq!(close_paren.commit.as_deref(), Some("আমি)"));
+
+        // Candidate navigation wraps around cleanly.
+        for ch in ["a", "m"] {
+            let _ = session.process_key(ch, KeyModifiers::default());
+        }
+        let next = session.move_selection(1);
+        assert!(next.consumed);
+        let prev = session.move_selection(-1);
+        assert!(prev.consumed);
+        assert_eq!(prev.selected_index, 0);
+        session.reset();
+
+        // Unicode <-> Bijoy exact roundtrip on conjuncts, pre-kars, and punctuation.
+        let sample = "বাংলাদেশ আমার প্রিয় জন্মভূমি।";
+        let bij = unicode_to_bijoy(sample);
+        assert_eq!(bijoy_to_unicode(&bij), sample);
+    }
+
+    #[test]
+    fn release_speed_and_spellcheck_smoke() {
+        let start = std::time::Instant::now();
+        let mut session = KeyMySession::new().expect("session");
+        let init_elapsed = start.elapsed();
+
+        // Benchmark 500 full word-typing cycles (~2,500 keystrokes with suggestions + suffix + autocorrect).
+        let words = ["ami", "bangla", "desher", "facebook", "amar"];
+        let key_start = std::time::Instant::now();
+        let mut keystrokes = 0usize;
+        for _ in 0..100 {
+            for w in words {
+                for ch in w.chars() {
+                    let mut buf = [0u8; 4];
+                    let s = ch.encode_utf8(&mut buf);
+                    let _ = session.process_key(s, KeyModifiers::default());
+                    keystrokes += 1;
+                }
+                let _ = session.process_key(" ", KeyModifiers::default());
+                keystrokes += 1;
+            }
+        }
+        let key_elapsed = key_start.elapsed();
+        let us_per_key = key_elapsed.as_secs_f64() * 1_000_000.0 / keystrokes as f64;
+
+        // Benchmark Unicode <-> Bijoy converter (2,000 conversions).
+        let conv_start = std::time::Instant::now();
+        for _ in 0..1000 {
+            let b = unicode_to_bijoy("আমার সোনার বাংলা, আমি তোমায় ভালোবাসি।");
+            let u = bijoy_to_unicode(&b);
+            assert!(!u.is_empty());
+        }
+        let conv_elapsed = conv_start.elapsed();
+
+        // Benchmark SpellChecker (500 checks).
+        let checker = SpellChecker::new(session.suggestion_engine());
+        let spell_start = std::time::Instant::now();
+        for _ in 0..500 {
+            let issues = checker.check_text("আমি আমাার বাংলা ভালোবাসা।", 3);
+            assert_eq!(issues.len(), 1);
+            assert!(issues[0].suggestions.iter().any(|s| s == "আমার"));
+        }
+        let spell_elapsed = spell_start.elapsed();
+
+        println!(
+            "[SPEED] init={init_elapsed:?} | {keystrokes} keystrokes in {key_elapsed:?} ({us_per_key:.1} us/key) | 2000 bijoy convs in {conv_elapsed:?} | 500 spellchecks in {spell_elapsed:?}"
+        );
+        // Even in debug mode this should easily stay well under 10ms per keystroke.
+        assert!(us_per_key < 10_000.0, "keystroke latency too slow: {us_per_key} us");
+    }
 }

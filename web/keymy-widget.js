@@ -77,8 +77,27 @@ export const KeyMy = {
       this.reset();
     });
 
+    el.addEventListener("mousedown", () => {
+      if (engine && preeditStart !== null) {
+        const flushed = engine.commit();
+        if (flushed) replacePreedit(el, flushed, true);
+        else this.reset();
+        renderSuggestionBar([]);
+      }
+    });
+
     el.addEventListener("keydown", (ev) => {
-      if (!engine || ev.ctrlKey || ev.metaKey || (ev.altKey && !ev.getModifierState("AltGraph"))) {
+      if (!engine || el.readOnly || el.disabled || ev.ctrlKey || ev.metaKey || (ev.altKey && !ev.getModifierState("AltGraph"))) {
+        return;
+      }
+
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "Home" || ev.key === "End" || ev.key === "Tab") {
+        if (preeditStart !== null) {
+          const flushed = engine.commit();
+          if (flushed) replacePreedit(el, flushed, true);
+          else this.reset();
+          renderSuggestionBar([]);
+        }
         return;
       }
 
@@ -98,7 +117,7 @@ export const KeyMy = {
       if (ev.key === "Enter" || ev.key === "Escape") {
         if (ev.key === "Escape") {
           engine.reset();
-          replacePreedit(el, "", true);
+          if (preeditStart !== null) replacePreedit(el, "", true);
         } else {
           const flushed = engine.commit();
           if (flushed) replacePreedit(el, flushed, true);
@@ -206,9 +225,21 @@ function ensureFloatingKeyboard() {
     }
     if (act === "clip") {
       const cp = widgetRoot.querySelector("#bk-clip-panel");
-      cp.innerHTML = localClipboard.length
-        ? localClipboard.map((w) => `<button type="button" class="bk-key bk-symbol">${w}</button>`).join("")
-        : "<span class='bk-muted'>Local clipboard history empty</span>";
+      cp.innerHTML = "";
+      if (localClipboard.length) {
+        for (const w of localClipboard) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "bk-key bk-symbol";
+          b.textContent = w;
+          cp.appendChild(b);
+        }
+      } else {
+        const empty = document.createElement("span");
+        empty.className = "bk-muted";
+        empty.textContent = "Local clipboard history empty";
+        cp.appendChild(empty);
+      }
       cp.classList.toggle("bk-hidden");
       widgetRoot.querySelector("#bk-emoji-panel").classList.add("bk-hidden");
       return;

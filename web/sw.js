@@ -2,10 +2,9 @@
 // Caches ONLY local same-origin widget assets and the WASM binary.
 // Zero third-party origins, zero background sync, zero analytics.
 
-const CACHE_NAME = "keymy-offline-v4";
+const CACHE_NAME = "keymy-offline-v5";
 const LOCAL_ASSETS = [
   "./",
-  "./index.html",
   "./icon.png",
   "./favicon.ico",
   "./app.js",
