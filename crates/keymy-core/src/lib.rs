@@ -1044,4 +1044,28 @@ mod tests {
         }
         assert_eq!(session.commit().as_deref(), Some("Avwg"));
     }
+
+    #[test]
+    fn unijoy_layout_works() {
+        let mut session = KeyMySession::new().expect("session");
+        session.switch_layout("unijoy").expect("unijoy");
+        // 'j' -> ক, 'x' -> ো => "কো"
+        assert_eq!(
+            session.process_key("j", KeyModifiers::default()).commit.as_deref(),
+            Some("ক")
+        );
+        assert_eq!(
+            session.process_key("x", KeyModifiers::default()).commit.as_deref(),
+            Some("ো")
+        );
+        // 'd' (ি) before 'j' (ক) reorders to "কি"
+        assert_eq!(
+            session.process_key("d", KeyModifiers::default()).preedit,
+            "ি"
+        );
+        assert_eq!(
+            session.process_key("j", KeyModifiers::default()).commit.as_deref(),
+            Some("কি")
+        );
+    }
 }

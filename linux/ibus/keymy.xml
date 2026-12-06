@@ -31,6 +31,16 @@
       <rank>80</rank>
     </engine>
     <engine>
+      <name>keymy-unijoy</name>
+      <language>bn</language>
+      <license>MIT OR Apache-2.0</license>
+      <author>keyAmar Contributors</author>
+      <layout>us</layout>
+      <longname>keyAmar (Unijoy)</longname>
+      <description>100% offline Unijoy Bangla layout</description>
+      <rank>75</rank>
+    </engine>
+    <engine>
       <name>keymy-probhat</name>
       <language>bn</language>
       <license>MIT OR Apache-2.0</license>

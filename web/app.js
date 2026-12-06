@@ -54,9 +54,14 @@ digitsToggleBtn.addEventListener("click", () => {
   digitsToggleBtn.classList.toggle("bk-btn-active", asciiDigits);
 });
 
-// Theme toggle
-document.getElementById("bk-theme-toggle").addEventListener("click", () => {
-  KeyMy.toggleTheme();
+// Theme selector (Light, Dark, Ocean Blue, Emerald Bangla, High Contrast)
+const THEME_KEY = "keyamar_theme";
+const themeSelect = document.getElementById("bk-theme-select");
+const savedTheme = localStorage.getItem(THEME_KEY) || "light";
+themeSelect.value = KeyMy.setTheme(savedTheme);
+themeSelect.addEventListener("change", (e) => {
+  const chosen = KeyMy.setTheme(e.target.value);
+  localStorage.setItem(THEME_KEY, chosen);
 });
 
 // Opt-in Virtual Keyboard toggle

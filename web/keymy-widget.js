@@ -10,7 +10,10 @@ let preeditStart = null;
 let preeditLen = 0;
 let widgetRoot = null;
 let darkMode = false;
+let currentTheme = "light";
 let virtualKeyboardEnabled = false;
+let vkbShift = false;
+let vkbSymbols = false;
 const localClipboard = [];
 
 export const KeyMy = {
@@ -115,10 +118,28 @@ export const KeyMy = {
     renderSuggestionBar([]);
   },
 
+  setTheme(themeName) {
+    const valid = ["light", "dark", "blue", "emerald", "high-contrast"];
+    currentTheme = valid.includes(themeName) ? themeName : "light";
+    darkMode = currentTheme === "dark" || currentTheme === "high-contrast";
+    const themeClasses = ["bk-dark", "bk-theme-blue", "bk-theme-emerald", "bk-theme-high-contrast"];
+    for (const cls of themeClasses) {
+      document.body.classList.remove(cls);
+      if (widgetRoot) widgetRoot.classList.remove(cls);
+    }
+    if (currentTheme === "dark") {
+      document.body.classList.add("bk-dark");
+      if (widgetRoot) widgetRoot.classList.add("bk-dark");
+    } else if (currentTheme !== "light") {
+      const cls = `bk-theme-${currentTheme}`;
+      document.body.classList.add(cls);
+      if (widgetRoot) widgetRoot.classList.add(cls);
+    }
+    return currentTheme;
+  },
+
   toggleTheme() {
-    darkMode = !darkMode;
-    document.body.classList.toggle("bk-dark", darkMode);
-    if (widgetRoot) widgetRoot.classList.toggle("bk-dark", darkMode);
+    return this.setTheme(darkMode ? "light" : "dark");
   },
 
   isVirtualKeyboardEnabled() {
@@ -309,13 +330,78 @@ function pushLocalClipboard(item) {
   if (localClipboard.length > 15) localClipboard.pop();
 }
 
+function renderVirtualRows() {
+  const rowsRoot = widgetRoot?.querySelector("#bk-vkb-rows");
+  if (!rowsRoot) return;
+  rowsRoot.textContent = "";
+
+  const rows = vkbSymbols
+    ? [
+        ["১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯", "০"],
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+        ["?", "!", "(", ")", "-", "_", "@", "/", ":", "⌫"],
+        ["ABC", " ", ".com", ".bd", "৳", "।"],
+      ]
+    : [
+        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+        ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+        ["⇧", "z", "x", "c", "v", "b", "n", "m", "⌫"],
+        ["123", " ", "৳", "।", "⏎"],
+      ];
+
+  for (const row of rows) {
+    const rowEl = document.createElement("div");
+    rowEl.className = "bk-row";
+    for (const rawKey of row) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isSpace = rawKey === " ";
+      const isAlpha = rawKey.length === 1 && rawKey >= "a" && rawKey <= "z";
+      const labelKey = isAlpha && vkbShift ? rawKey.toUpperCase() : rawKey;
+
+      btn.className = "bk-key";
+      if (isSpace) btn.classList.add("bk-space");
+      if (rawKey === "⇧" && vkbShift) btn.classList.add("bk-key-active");
+      if (rawKey === "123" || rawKey === "ABC" || rawKey === "⇧" || rawKey === "⌫" || rawKey === "⏎") {
+        btn.classList.add("bk-key-mod");
+      }
+
+      if (rawKey === "⇧") {
+        btn.dataset.bkAct = "shift";
+        btn.textContent = "⇧";
+      } else if (rawKey === "123" || rawKey === "ABC") {
+        btn.dataset.bkAct = "symbols";
+        btn.textContent = rawKey;
+      } else if (rawKey === "⏎") {
+        btn.dataset.bkAct = "enter";
+        btn.textContent = "⏎";
+      } else if (rawKey === ".com" || rawKey === ".bd") {
+        btn.classList.add("bk-symbol");
+        btn.textContent = rawKey;
+      } else {
+        btn.dataset.bkKey = labelKey;
+        btn.textContent = isSpace ? "বাংলা (Space)" : labelKey;
+      }
+      rowEl.appendChild(btn);
+    }
+    rowsRoot.appendChild(rowEl);
+  }
+}
+
+function flashKeyPreview(label) {
+  const badge = widgetRoot?.querySelector("#bk-key-preview");
+  if (!badge) return;
+  badge.textContent = label;
+  badge.classList.remove("bk-hidden");
+}
+
 function ensureFloatingKeyboard() {
   if (widgetRoot) return;
   widgetRoot = document.createElement("aside");
   widgetRoot.className = "bk-floating-kb bk-hidden";
   widgetRoot.innerHTML = `
     <div class="bk-kb-header">
-      <span>keyAmar • Bangla Vasha (Offline)</span>
+      <span>keyAmar • Bangla Vasha (Offline) <span id="bk-key-preview" class="bk-key-preview bk-hidden"></span></span>
       <div class="bk-kb-tools">
         <button type="button" data-bk-act="emoji">😊</button>
         <button type="button" data-bk-act="clip">📋</button>
@@ -324,32 +410,14 @@ function ensureFloatingKeyboard() {
     </div>
     <div class="bk-suggestion-bar" id="bk-suggestion-bar"></div>
     <div class="bk-subpanel bk-hidden" id="bk-emoji-panel">
-      ${["।", "॥", "৳", "ং", "ঃ", "ঁ", "😊", "🇧🇩", "🙏", "👍"]
+      ${["।", "॥", "৳", "ং", "ঃ", "ঁ", "😊", "😂", "❤️", "🇧🇩", "🙏", "👍", "🎉", "✨", ":)", ":D", "<3"]
         .map((g) => `<button type="button" class="bk-key bk-symbol">${g}</button>`)
         .join("")}
     </div>
     <div class="bk-subpanel bk-hidden" id="bk-clip-panel"></div>
-    <div class="bk-rows">
-      ${[
-        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
-        ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
-        ["z", "x", "c", "v", "b", "n", "m", "⌫"],
-        [" ", "৳", "।"],
-      ]
-        .map(
-          (row) =>
-            `<div class="bk-row">${row
-              .map(
-                (k) =>
-                  `<button type="button" class="bk-key ${k === " " ? "bk-space" : ""}" data-bk-key="${k}">${
-                    k === " " ? "বাংলা (Space)" : k
-                  }</button>`
-              )
-              .join("")}</div>`
-        )
-        .join("")}
-    </div>
+    <div class="bk-rows" id="bk-vkb-rows"></div>
   `;
+  renderVirtualRows();
 
   widgetRoot.addEventListener("mousedown", (e) => e.preventDefault());
   widgetRoot.addEventListener("click", (e) => {
@@ -357,6 +425,23 @@ function ensureFloatingKeyboard() {
     if (!btn) return;
     const act = btn.dataset.bkAct;
     if (act === "close") return KeyMy.setVirtualKeyboardEnabled(false);
+    if (act === "shift") {
+      vkbShift = !vkbShift;
+      renderVirtualRows();
+      return;
+    }
+    if (act === "symbols") {
+      vkbSymbols = !vkbSymbols;
+      renderVirtualRows();
+      return;
+    }
+    if (act === "enter" && activeInput && engine) {
+      const flushed = engine.commit();
+      if (flushed) replacePreedit(activeInput, flushed, true);
+      KeyMy.insertText("\n", activeInput);
+      renderSuggestionBar([]);
+      return;
+    }
     if (act === "emoji") {
       widgetRoot.querySelector("#bk-emoji-panel").classList.toggle("bk-hidden");
       widgetRoot.querySelector("#bk-clip-panel").classList.add("bk-hidden");
@@ -384,18 +469,27 @@ function ensureFloatingKeyboard() {
       return;
     }
     if (btn.classList.contains("bk-symbol") && activeInput) {
-      replacePreedit(activeInput, btn.textContent, true);
+      flashKeyPreview(btn.textContent);
+      KeyMy.insertText(btn.textContent, activeInput);
       return;
     }
     const key = btn.dataset.bkKey;
     if (key && activeInput && engine) {
-      const res = key === "⌫" ? engine.backspace() : engine.processKey(key, false, false, false);
+      flashKeyPreview(key === " " ? "Space" : key);
+      const isUpper = key.length === 1 && key >= "A" && key <= "Z";
+      const res = key === "⌫" ? engine.backspace() : engine.processKey(key, vkbShift || isUpper, false, false);
+      if (key !== "⌫" && vkbShift) {
+        vkbShift = false;
+        renderVirtualRows();
+      }
       if (res.commit) {
         replacePreedit(activeInput, res.commit, true);
         renderSuggestionBar([]);
       } else if (res.consumed) {
         replacePreedit(activeInput, res.preedit, false);
         renderSuggestionBar(res.suggestions || []);
+      } else if (key !== "⌫") {
+        KeyMy.insertText(key, activeInput);
       }
     }
   });

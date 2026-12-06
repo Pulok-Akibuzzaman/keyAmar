@@ -6,7 +6,7 @@
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Pulok-Akibuzzaman/keyMy"
+    "url": "https://github.com/Pulok-Akibuzzaman/keyAmar"
   },
   "files": [
     "keymy_web_bg.wasm",

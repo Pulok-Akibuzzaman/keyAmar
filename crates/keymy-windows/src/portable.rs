@@ -183,6 +183,7 @@ mod win_portable {
     const IDM_LAYOUT_BIJOY: usize = 1003;
     const IDM_LAYOUT_PROBHAT: usize = 1004;
     const IDM_LAYOUT_NATIONAL: usize = 1005;
+    const IDM_LAYOUT_UNIJOY: usize = 1006;
     const IDM_TOGGLE_PREVIEW: usize = 1010;
     const IDM_TOGGLE_AUTOCORRECT: usize = 1011;
     const IDM_TOGGLE_ASCII_DIGITS: usize = 1012;
@@ -559,6 +560,7 @@ mod win_portable {
                         } else {
                             match st.session.active_layout_id() {
                                 "bijoy-classic" => "বিজয় (F12)",
+                                "unijoy" => "ইউনিজয় (F12)",
                                 "probhat" => "প্রভাত (F12)",
                                 "national-jatiya" => "জাতীয় (F12)",
                                 _ => "অভ্র (F12)",
@@ -656,6 +658,12 @@ mod win_portable {
                 check_flag(layout == "bijoy-classic"),
                 IDM_LAYOUT_BIJOY,
                 w!("Bijoy Classic"),
+            );
+            let _ = AppendMenuW(
+                menu,
+                check_flag(layout == "unijoy"),
+                IDM_LAYOUT_UNIJOY,
+                w!("Unijoy"),
             );
             let _ = AppendMenuW(
                 menu,
@@ -779,9 +787,14 @@ mod win_portable {
             IDM_TOGGLE_BAR => toggle_top_bar(),
             IDM_TOGGLE_BANGLA => toggle_bangla_mode(),
             IDM_TOGGLE_BIJOY_ANSI => toggle_bijoy_ansi_mode(),
-            IDM_LAYOUT_AVRO | IDM_LAYOUT_BIJOY | IDM_LAYOUT_PROBHAT | IDM_LAYOUT_NATIONAL => {
+            IDM_LAYOUT_AVRO
+            | IDM_LAYOUT_BIJOY
+            | IDM_LAYOUT_UNIJOY
+            | IDM_LAYOUT_PROBHAT
+            | IDM_LAYOUT_NATIONAL => {
                 let target = match cmd {
                     IDM_LAYOUT_BIJOY => "bijoy-classic",
+                    IDM_LAYOUT_UNIJOY => "unijoy",
                     IDM_LAYOUT_PROBHAT => "probhat",
                     IDM_LAYOUT_NATIONAL => "national-jatiya",
                     _ => "avro-phonetic",

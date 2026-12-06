@@ -54,6 +54,7 @@ class SettingsActivity : AppCompatActivity() {
             val layouts = listOf(
                 "avro-phonetic" to "Avro Phonetic",
                 "bijoy-classic" to "Bijoy Classic",
+                "unijoy" to "Unijoy (ইউনিজয়)",
                 "probhat" to "Probhat",
                 "national-jatiya" to "National (Jatiya)",
             )

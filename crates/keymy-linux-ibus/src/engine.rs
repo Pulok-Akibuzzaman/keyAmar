@@ -66,6 +66,7 @@ impl KeyMyIBusEngine {
         let mut session = KeyMySession::new().expect("bundled keyAmar core valid");
         let layout_id = match engine_name {
             "keymy-bijoy" => "bijoy-classic",
+            "keymy-unijoy" => "unijoy",
             "keymy-probhat" => "probhat",
             "keymy-national" => "national-jatiya",
             _ => "avro-phonetic",
@@ -94,6 +95,7 @@ impl KeyMyIBusEngine {
         } else {
             match self.layout_id.as_str() {
                 "bijoy-classic" => "বি",
+                "unijoy" => "ইউ",
                 "probhat" => "প্র",
                 "national-jatiya" => "জা",
                 _ => "অভ্র",
@@ -112,6 +114,12 @@ impl KeyMyIBusEngine {
                 "Bijoy Classic (বিজয়)",
                 "Classic Bijoy Unicode fixed layout",
                 !passthrough && self.layout_id == "bijoy-classic",
+            ),
+            IBusPropertySpec::radio(
+                "layout.unijoy",
+                "Unijoy (ইউনিজয়)",
+                "Classic Unijoy Unicode fixed layout",
+                !passthrough && self.layout_id == "unijoy",
             ),
             IBusPropertySpec::radio(
                 "layout.probhat",

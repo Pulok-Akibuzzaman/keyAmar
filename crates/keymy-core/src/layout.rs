@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 #[cfg(feature = "bundled-assets")]
 const BIJOY_TOML: &str = include_str!("../../../layouts/bijoy-classic.toml");
 #[cfg(feature = "bundled-assets")]
+const UNIJOY_TOML: &str = include_str!("../../../layouts/unijoy.toml");
+#[cfg(feature = "bundled-assets")]
 const PROBHAT_TOML: &str = include_str!("../../../layouts/probhat.toml");
 #[cfg(feature = "bundled-assets")]
 const NATIONAL_TOML: &str = include_str!("../../../layouts/national-jatiya.toml");
@@ -98,6 +100,7 @@ impl LayoutEngine {
             pending_pre_kar: None,
         };
         engine.register_toml(BIJOY_TOML)?;
+        engine.register_toml(UNIJOY_TOML)?;
         engine.register_toml(PROBHAT_TOML)?;
         engine.register_toml(NATIONAL_TOML)?;
         Ok(engine)
