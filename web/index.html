@@ -3,40 +3,73 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <!--
-    STRICT OFFLINE CSP:
-    connect-src 'self' permits loading ONLY the same-origin .wasm binary on initial load
-    while blocking all third-party domains. If inlining WASM bytes via initSync(), you can
-    tighten this further to connect-src 'none'.
-  -->
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:;" />
-  <title>keyMy — Offline Privacy Bangla Keyboard Widget</title>
+  <title>keyMy — Try Offline Bangla Keyboard Online</title>
   <link rel="stylesheet" href="./keymy-widget.css" />
 </head>
 <body class="bk-page">
   <main class="bk-demo-container">
     <header class="bk-demo-header">
-      <h1>keyMy (WebAssembly)</h1>
-      <span class="bk-privacy-badge">100% Offline • connect-src 'self' (No External Calls) • Zero Data Collection</span>
+      <div class="bk-brand-row">
+        <h1>keyMy</h1>
+        <span class="bk-privacy-badge">100% Offline • Zero Data Collection</span>
+      </div>
+      <p class="bk-subtitle">
+        Try the real Rust + WebAssembly Bangla engine directly in your browser before installing.
+        Every keystroke runs locally—zero network calls, zero telemetry.
+      </p>
     </header>
 
-    <section class="bk-controls">
-      <label for="bk-layout-select">Layout:</label>
-      <select id="bk-layout-select">
-        <option value="avro-phonetic">Avro Phonetic (ami → আমি)</option>
-        <option value="bijoy-classic">Bijoy Classic</option>
-        <option value="probhat">Probhat (প্রভাত)</option>
-        <option value="national-jatiya">National (Jatiya)</option>
-      </select>
-      <button id="bk-theme-toggle" type="button">Toggle Dark / Light</button>
+    <section class="bk-card">
+      <div class="bk-controls">
+        <div class="bk-control-group">
+          <label for="bk-layout-select">Layout</label>
+          <select id="bk-layout-select">
+            <option value="avro-phonetic">Avro Phonetic (ami → আমি)</option>
+            <option value="bijoy-classic">Bijoy Classic</option>
+            <option value="probhat">Probhat (প্রভাত)</option>
+            <option value="national-jatiya">National (Jatiya)</option>
+          </select>
+        </div>
+        <button id="bk-theme-toggle" type="button" class="bk-btn">Toggle Dark / Light</button>
+      </div>
+
+      <div class="bk-chips" aria-label="Quick phonetic examples">
+        <span class="bk-muted">Quick test (Avro):</span>
+        <button type="button" class="bk-chip" data-sample="ami">ami → আমি</button>
+        <button type="button" class="bk-chip" data-sample="bangla">bangla → বাংলা</button>
+        <button type="button" class="bk-chip" data-sample="kShoma">kShoma → ক্ষমা</button>
+        <button type="button" class="bk-chip" data-sample="amar sOnar bangla">amar sOnar bangla</button>
+      </div>
+
+      <label for="bk-input" class="bk-label">Single-line Input</label>
+      <input id="bk-input" type="text" data-keymy="true" placeholder="Type 'ami' -> আমি" />
+
+      <label for="bk-textarea" class="bk-label">Multiline Editor</label>
+      <textarea id="bk-textarea" rows="5" data-keymy="true" placeholder="Type 'ami banglay gan gai'..."></textarea>
     </section>
 
-    <label for="bk-input">Single-line Input:</label>
-    <input id="bk-input" type="text" data-keymy="true" placeholder="Type 'ami' -> আমি" />
-
-    <label for="bk-textarea">Multiline Editor:</label>
-    <textarea id="bk-textarea" rows="5" data-keymy="true" placeholder="Type 'ami banglay gan gai'..."></textarea>
+    <section class="bk-downloads">
+      <h2>Download &amp; Install keyMy</h2>
+      <div class="bk-download-grid">
+        <div class="bk-dl-card">
+          <h3>Windows</h3>
+          <p>Native TSF IME installer &amp; zero-install USB portable edition.</p>
+          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyMy/releases" target="_blank" rel="noopener noreferrer">Windows Releases</a>
+        </div>
+        <div class="bk-dl-card">
+          <h3>Linux</h3>
+          <p>Pure-Rust IBus daemon &amp; Fcitx5 addon (<code>.deb</code>, <code>.rpm</code>, AUR, Flatpak).</p>
+          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyMy/releases" target="_blank" rel="noopener noreferrer">Linux Packages</a>
+        </div>
+        <div class="bk-dl-card">
+          <h3>Android</h3>
+          <p>F-Droid ready APK with zero <code>INTERNET</code> permission.</p>
+          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyMy/releases" target="_blank" rel="noopener noreferrer">Android APK</a>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script type="module">
@@ -50,6 +83,31 @@
     });
     document.getElementById("bk-theme-toggle").addEventListener("click", () => {
       KeyMy.toggleTheme();
+    });
+
+    document.querySelectorAll("[data-sample]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const select = document.getElementById("bk-layout-select");
+        select.value = "avro-phonetic";
+        KeyMy.switchLayout("avro-phonetic");
+        const input = document.getElementById("bk-input");
+        input.value = "";
+        input.focus();
+        for (const ch of btn.dataset.sample) {
+          const res = KeyMy.processKey(ch, false, false, false);
+          if (res.commit) {
+            input.value += res.commit;
+          } else if (res.preedit) {
+            const idx = input.value.lastIndexOf(" ");
+            input.value = (idx === -1 ? "" : input.value.slice(0, idx + 1)) + res.preedit;
+          }
+        }
+        const tail = KeyMy.processKey(" ", false, false, false);
+        if (tail.commit) {
+          const idx = input.value.lastIndexOf(" ");
+          input.value = (idx === -1 ? "" : input.value.slice(0, idx + 1)) + tail.commit.trim();
+        }
+      });
     });
 
     if ("serviceWorker" in navigator) {

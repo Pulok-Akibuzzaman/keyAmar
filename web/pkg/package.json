@@ -1,0 +1,21 @@
+{
+  "name": "keymy-web",
+  "type": "module",
+  "description": "WebAssembly bindings for KeyMy browser keyboard widget. Zero fetch/XHR/WebSocket calls.",
+  "version": "0.1.0",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Pulok-Akibuzzaman/keyMy"
+  },
+  "files": [
+    "keymy_web_bg.wasm",
+    "keymy_web.js",
+    "keymy_web.d.ts"
+  ],
+  "main": "keymy_web.js",
+  "types": "keymy_web.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

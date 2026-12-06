@@ -5,6 +5,7 @@
   --bk-key: #e2e8f0;
   --bk-key-hover: #cbd5e1;
   --bk-fg: #0f172a;
+  --bk-muted: #475569;
   --bk-accent: #0969da;
 }
 
@@ -16,6 +17,7 @@ body.bk-dark,
   --bk-key: #334155;
   --bk-key-hover: #475569;
   --bk-fg: #f8fafc;
+  --bk-muted: #94a3b8;
   --bk-accent: #38bdf8;
 }
 
@@ -24,43 +26,146 @@ body.bk-dark,
   background: var(--bk-bg);
   color: var(--bk-fg);
   margin: 0;
-  padding: 2rem;
+  padding: 2rem 1rem 18rem;
 }
 
 .bk-demo-container {
-  max-width: 720px;
-  margin: 0 auto 18rem;
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.bk-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.bk-brand-row h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.bk-subtitle {
+  margin: 0.4rem 0 0;
+  color: var(--bk-muted);
+  line-height: 1.5;
+}
+
+.bk-privacy-badge {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #16a34a;
+  color: #fff;
+}
+
+.bk-card,
+.bk-dl-card {
+  background: var(--bk-panel);
+  border: 1px solid var(--bk-border);
+  border-radius: 12px;
+  padding: 1.1rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 
-.bk-privacy-badge {
-  display: inline-block;
-  padding: 0.25rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.85rem;
-  background: #16a34a;
-  color: #fff;
-}
-
 .bk-controls {
   display: flex;
+  justify-content: space-between;
   gap: 0.75rem;
   align-items: center;
   flex-wrap: wrap;
 }
 
+.bk-control-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bk-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.bk-chip {
+  border: 1px solid var(--bk-border);
+  background: var(--bk-key);
+  color: var(--bk-fg);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.bk-chip:hover {
+  background: var(--bk-key-hover);
+}
+
+.bk-label {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.bk-muted {
+  color: var(--bk-muted);
+  font-size: 0.88rem;
+}
+
 .bk-demo-container input,
 .bk-demo-container textarea,
 .bk-controls select,
-.bk-controls button {
-  padding: 0.6rem;
+.bk-btn {
+  padding: 0.6rem 0.8rem;
   border-radius: 8px;
   border: 1px solid var(--bk-border);
   background: var(--bk-panel);
   color: var(--bk-fg);
   font-size: 1rem;
+  text-decoration: none;
+  display: inline-block;
+  cursor: pointer;
+}
+
+.bk-btn-primary {
+  background: var(--bk-accent);
+  color: #ffffff;
+  border-color: transparent;
+  font-weight: 600;
+  text-align: center;
+  font-size: 0.92rem;
+}
+
+.bk-downloads h2 {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.bk-download-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.bk-dl-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.bk-dl-card p {
+  margin: 0;
+  color: var(--bk-muted);
+  font-size: 0.9rem;
+  flex: 1;
 }
 
 .bk-floating-kb {
