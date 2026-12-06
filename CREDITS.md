@@ -1,6 +1,6 @@
 # Credits & Acknowledgments
 
-keyMy stands on the shoulders of pioneers in open-source Bangla (Bengali) computing, keyboard layout standardization, and the Rust/Linux/Windows/Android/Web open-source ecosystems. We gratefully acknowledge every project, author, and specification whose ideas, formats, and open-source tools made keyMy possible.
+**keyAmar** (*"Bangla Vasha"*, workspace crates `keymy-*`) stands on the shoulders of pioneers in open-source Bangla (Bengali) computing, keyboard layout standardization, and the Rust/Linux/Windows/Android/Web open-source ecosystems. We gratefully acknowledge every project, author, AI tool, and specification whose ideas, formats, and open-source tools made **keyAmar** possible.
 
 > **Clean-Room & License Respect:** keyMy's Rust code in `crates/` was written from scratch under the dual `MIT OR Apache-2.0` license. No GPL/MPL source code was copied verbatim; instead, we gratefully drew architectural inspiration, grammar design ideas, and layout conventions from the projects credited below.
 
@@ -43,3 +43,9 @@ keyMy stands on the shoulders of pioneers in open-source Bangla (Bengali) comput
 - **IBus** (Intelligent Input Bus) & **Fcitx5** (`fcitx/fcitx5`)
 - **Android `InputMethodService`** & **AndroidX** (`core-ktx`, `appcompat`)
 - **Security, Packaging & CI:** **Embark Studios (`cargo-deny`)**, **`cargo-ndk`**, **`cargo-deb`**, **`wasm-pack`**, **NSIS**, **WiX Toolset**, **Flatpak**, and **`taiki-e/install-action`**.
+
+---
+
+## 4. AI-Assisted Development Attribution
+
+- **Google Antigravity & Gemini (Google DeepMind):** AI engineering assistant used for designing and implementing the shared Rust core (`keymy-core`), Windows TSF & portable UI, Linux IBus/Fcitx5 engines, WebAssembly playground, GitHub Actions CI/CD diagnostics, and initial software/website icon artwork.

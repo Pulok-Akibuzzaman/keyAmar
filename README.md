@@ -1,12 +1,22 @@
-# keyMy
+<p align="center">
+  <img src="assets/keyamar-icon.png" alt="keyAmar Icon" width="112" />
+</p>
+
+# keyAmar — *Bangla Vasha*
 
 [![Privacy: Zero Data Collection](https://img.shields.io/badge/Privacy-Zero%20Data%20Collection-2ea44f?style=for-the-badge)](PRIVACY.md)
 [![Offline: 100% Local](https://img.shields.io/badge/Network-100%25%20Offline-0969da?style=for-the-badge)](PRIVACY.md)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-orange?style=for-the-badge)](LICENSE)
 
-**keyMy** is a free, open-source, privacy-first Bangla (Bengali) input method suite powered by a single shared **Rust** core (`keymy-core`) running across:
+> **keyAmar** (*"Bangla Vasha"* — বাংলা ভাষা) is a free, open-source, privacy-first Bangla (Bengali) input method suite powered by a single shared **Rust** core (`keymy-core`).
 
-- **Windows IME** (`keymy-windows`) — Text Services Framework (TSF) COM DLL + NSIS/WiX installer + USB-ready portable mode
+---
+
+## Project Goal
+
+Our goal with **keyAmar** is to provide one fast, reliable, cross-platform Bangla typing experience that **belongs strictly to the user** — with zero cloud dependency, zero telemetry, and zero keystroke logging. Whether you are typing on a desktop, a USB portable drive, a mobile phone, or directly in a browser, **keyAmar** delivers Avro-style phonetic transliteration, classic fixed layouts, offline dictionary suggestions, morphological suffix inflection, and Unicode ↔ Bijoy conversion from one unified Rust engine:
+
+- **Windows IME** (`keymy-windows`) — Text Services Framework (TSF) COM DLL + NSIS/WiX installer + USB-ready portable mode with native Avro floating bar
 - **Linux IBus** (`keymy-linux-ibus`) — Pure-Rust D-Bus engine via `zbus` over local Unix socket
 - **Linux Fcitx5** (`keymy-linux-fcitx5`) — Panic-safe C ABI / C++ Fcitx5 addon shim
 - **Android APK** (`keymy-android` + `android/`) — `cargo-ndk` JNI + Kotlin `InputMethodService` (F-Droid compatible, **zero `INTERNET` permission**)
@@ -87,4 +97,8 @@ cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 -o android/app/src/main/j
 - [Web WASM, Service Worker & CSP Guide](docs/WEB_WASM_CSP.md)
 - [Bangla Unicode Reference (`U+0980–U+09FF`)](docs/UNICODE_BANGLA.md)
 - [Privacy Policy & Audit Guide](PRIVACY.md)
-- [Credits & Acknowledgments](CREDITS.md) — full attribution to Avro Keyboard, jsAvroPhonetic, ibus-avro, OpenBangla, bijoyLinux, Ridmik, Ekushey/Probhat, BCC, and open-source crates
+- [Credits & Acknowledgments](CREDITS.md) — full attribution to Avro Keyboard, jsAvroPhonetic, ibus-avro, OpenBangla, bijoyLinux, Ridmik, Ekushey/Probhat, BCC, open-source crates, and the AI tools used to build **keyAmar**
+
+### AI Development Credits
+
+**keyAmar** (*Bangla Vasha*) was designed and built with AI-assisted software engineering using **Google Antigravity** powered by **Gemini** (Google DeepMind) — including multi-platform Rust architecture, Windows TSF & portable IME implementation, Linux IBus/Fcitx5 bindings, WebAssembly playground packaging, CI/CD debugging, and initial placeholder icon generation.

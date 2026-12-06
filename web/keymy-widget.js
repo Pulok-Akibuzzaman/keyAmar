@@ -157,7 +157,7 @@ function ensureFloatingKeyboard() {
   widgetRoot.className = "bk-floating-kb bk-hidden";
   widgetRoot.innerHTML = `
     <div class="bk-kb-header">
-      <span>keyMy (Offline)</span>
+      <span>keyAmar • Bangla Vasha (Offline)</span>
       <div class="bk-kb-tools">
         <button type="button" data-bk-act="emoji">😊</button>
         <button type="button" data-bk-act="clip">📋</button>

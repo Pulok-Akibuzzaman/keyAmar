@@ -3,7 +3,10 @@
 
 !include "MUI2.nsh"
 
-Name "keyMy (Offline Bangla IME)"
+!define MUI_ICON "..\..\assets\keyamar-icon.ico"
+!define MUI_UNICON "..\..\assets\keyamar-icon.ico"
+
+Name "keyAmar — Bangla Vasha (Offline Bangla IME)"
 OutFile "keyMy-Setup-0.1.0-x64.exe"
 InstallDir "$PROGRAMFILES64\keyMy"
 RequestExecutionLevel admin

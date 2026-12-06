@@ -652,7 +652,9 @@ impl KeyMySession {
         let was_autocorrect = self
             .active_candidates
             .get(self.selected_index)
-            .is_some_and(|s| s.source == SuggestionSource::Autocorrect);
+            .is_some_and(|s| {
+                s.source == SuggestionSource::Autocorrect && s.word != self.roman_buffer
+            });
         let text = if !self.roman_buffer.is_empty() {
             self.active_candidates
                 .get(self.selected_index)

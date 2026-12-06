@@ -26,7 +26,7 @@ keymy-core = { path = "crates/keymy-core", version = "0.1.0" }
 unicode-normalization = "0.1.26"
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
-toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+toml = { version = "1.2.3", default-features = false, features = ["display", "parse", "serde", "std"] }
 hashbrown = "0.16.1"
 
 # Windows TSF IME

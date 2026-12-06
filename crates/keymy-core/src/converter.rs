@@ -83,7 +83,7 @@ const CONJUNCT_TO_BIJOY: &[(&str, &str)] = &[
     ("প্ন", "cœ"),
     ("প্প", "à"),
     ("প্র", "cÖ"),
-    ("প্ল", "c­"),
+    ("প্ল", "c\u{AD}"),
     ("প্স", "á"),
     ("ফ্র", "d«"),
     ("ফ্ল", "d¬"),
@@ -92,7 +92,7 @@ const CONJUNCT_TO_BIJOY: &[(&str, &str)] = &[
     ("ব্ধ", "ä"),
     ("ব্ব", "eŸ"),
     ("ব্র", "eª"),
-    ("ব্ল", "e­"),
+    ("ব্ল", "e\u{AD}"),
     ("ভ্র", "å"),
     ("ম্প", "¤c"),
     ("ম্ফ", "ç"),
@@ -382,8 +382,8 @@ pub fn bijoy_to_unicode(input: &str) -> String {
         // Check conjunct reverse mappings (longest glyph first).
         let mut matched_conjunct = None;
         for &(uni, bij) in CONJUNCT_TO_BIJOY {
-            if rest.starts_with(bij) {
-                matched_conjunct = Some((uni, &rest[bij.len()..]));
+            if let Some(tail) = rest.strip_prefix(bij) {
+                matched_conjunct = Some((uni, tail));
                 break;
             }
         }
@@ -489,32 +489,31 @@ pub fn bijoy_to_unicode(input: &str) -> String {
     let mut idx = 0;
     while idx < tokens.len() {
         let tok = &tokens[idx];
-        if tok.len() == 1 || is_bijoy_pre_kar(tok.chars().next().unwrap_or(' ')) {
-            if let Some(first_ch) = tok.chars().next() {
-                if is_bijoy_pre_kar(first_ch) && idx + 1 < tokens.len() {
-                    let kar = match first_ch {
-                        'w' => "ি",
-                        '†' | '‡' => "ে",
-                        'ˆ' | '‰' => "ৈ",
-                        _ => "",
-                    };
-                    let mut cluster = tokens[idx + 1].clone();
-                    idx += 2;
-                    // Consume trailing ya-phala / ra-phala attached to cluster.
-                    while idx < tokens.len() && (tokens[idx] == "্য" || tokens[idx] == "্র") {
-                        cluster.push_str(&tokens[idx]);
-                        idx += 1;
-                    }
-                    // Handle reph right after cluster.
-                    if idx < tokens.len() && tokens[idx] == "©" {
-                        out.push_str("র্");
-                        idx += 1;
-                    }
-                    out.push_str(&cluster);
-                    out.push_str(kar);
-                    continue;
-                }
+        let pre_kar_ch = (idx + 1 < tokens.len())
+            .then(|| tok.chars().next().filter(|&ch| is_bijoy_pre_kar(ch)))
+            .flatten();
+        if let Some(first_ch) = pre_kar_ch {
+            let kar = match first_ch {
+                'w' => "ি",
+                '†' | '‡' => "ে",
+                'ˆ' | '‰' => "ৈ",
+                _ => "",
+            };
+            let mut cluster = tokens[idx + 1].clone();
+            idx += 2;
+            // Consume trailing ya-phala / ra-phala attached to cluster.
+            while idx < tokens.len() && (tokens[idx] == "্য" || tokens[idx] == "্র") {
+                cluster.push_str(&tokens[idx]);
+                idx += 1;
             }
+            // Handle reph right after cluster.
+            if idx < tokens.len() && tokens[idx] == "©" {
+                out.push_str("র্");
+                idx += 1;
+            }
+            out.push_str(&cluster);
+            out.push_str(kar);
+            continue;
         }
 
         // Reph (`©`) moves before the preceding cluster.

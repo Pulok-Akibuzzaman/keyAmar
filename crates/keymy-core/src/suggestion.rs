@@ -400,7 +400,7 @@ pub fn phonetic_skeleton(bangla: &str) -> String {
             _ => None,
         };
         if let Some(m) = mapped {
-            if out.chars().next_back() != Some(m) {
+            if !out.ends_with(m) {
                 out.push(m);
             }
         }
