@@ -3,10 +3,11 @@
 //! keys, zero WER hooks, and zero scheduled update tasks.
 
 use crate::tsf::{CLSID_BANGLAKEY_TIP, GUID_BANGLAKEY_PROFILE};
-use windows::core::{Result, HSTRING};
+use windows::core::Result;
 use windows::Win32::Foundation::HMODULE;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::LibraryLoader::GetModuleFileNameW;
+use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
 use windows::Win32::UI::TextServices::{
     CLSID_TF_CategoryMgr, CLSID_TF_InputProcessorProfiles, ITfCategoryMgr,
     ITfInputProcessorProfileMgr, GUID_TFCAT_TIP_KEYBOARD,
@@ -18,22 +19,21 @@ const PROFILE_DISPLAY_NAME: &str = "BanglaKey (Offline Bangla IME)";
 pub fn register_ime(hmodule: HMODULE) -> Result<()> {
     let mut buf = [0u16; 260];
     let len = unsafe { GetModuleFileNameW(Some(hmodule), &mut buf) };
-    let dll_path = String::from_utf16_lossy(&buf[..len as usize]);
+    let icon_utf16: Vec<u16> = buf[..len as usize].to_vec();
 
     unsafe {
         let profile_mgr: ITfInputProcessorProfileMgr =
             CoCreateInstance(&CLSID_TF_InputProcessorProfiles, None, CLSCTX_INPROC_SERVER)?;
         let desc: Vec<u16> = PROFILE_DISPLAY_NAME.encode_utf16().collect();
-        let icon_file = HSTRING::from(&dll_path);
 
         profile_mgr.RegisterProfile(
             &CLSID_BANGLAKEY_TIP,
             BANGLA_BD_LANGID,
             &GUID_BANGLAKEY_PROFILE,
             &desc,
-            &icon_file,
+            &icon_utf16,
             0,
-            None,
+            HKL::default(),
             0,
             true,
             0,

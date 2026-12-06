@@ -1,6 +1,5 @@
 #include "fcitx5_shim.hpp"
 
-#include <fcitx-utils/inputbuffer.h>
 #include <fcitx/addonfactory.h>
 #include <fcitx/addoninstance.h>
 #include <fcitx/candidatelist.h>

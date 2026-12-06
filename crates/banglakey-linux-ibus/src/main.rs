@@ -25,8 +25,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let address = discover_ibus_address()?;
-    let connection = Builder::address(address.as_str())?
-        .name(IBUS_BUS_NAME)?
+    let connection = Builder::address(address.as_str())
+        .name(IBUS_BUS_NAME)
         .build()
         .await?;
 

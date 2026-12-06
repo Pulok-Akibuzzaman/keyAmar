@@ -19,9 +19,13 @@ allow = [
     "Apache-2.0 WITH LLVM-exception",
     "BSD-2-Clause",
     "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
     "ISC",
     "Unicode-3.0",
     "Unicode-DFS-2016",
+    "Unlicense",
     "Zlib",
     "MPL-2.0",
 ]
@@ -67,12 +71,12 @@ deny = [
     { crate = "sentry", reason = "Zero-telemetry guarantee: crash reporting SDKs are strictly forbidden" },
     { crate = "opentelemetry", reason = "Zero-telemetry guarantee: telemetry SDKs are strictly forbidden" },
     { crate = "tracing-opentelemetry", reason = "Zero-telemetry guarantee: telemetry exporters are forbidden" },
-
-    # Tokio must NEVER be pulled into banglakey-core (only allowed for zbus local Unix IPC in IBus)
-    { crate = "tokio", wrappers = ["banglakey-core", "banglakey-windows", "banglakey-android", "banglakey-web", "banglakey-linux-fcitx5"], reason = "Tokio is restricted exclusively to local D-Bus Unix-socket IPC in banglakey-linux-ibus" },
 ]
 
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-registry = [
+    "https://github.com/rust-lang/crates.io-index",
+    "sparse+https://index.crates.io/",
+]

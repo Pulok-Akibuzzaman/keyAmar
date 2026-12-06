@@ -4,7 +4,8 @@
 use crate::candidate_window::CandidateWindow;
 use banglakey_core::{BanglaKeySession, KeyModifiers};
 use std::cell::RefCell;
-use windows::core::{implement, Interface, Ref, Result, BOOL, GUID};
+use windows::core::{implement, ComObjectInterface, Interface, Ref, Result, BOOL, GUID};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyboardState, ToUnicode, VK_CONTROL, VK_MENU, VK_SHIFT,
 };
@@ -59,7 +60,7 @@ impl ITfTextInputProcessor_Impl for BanglaKeyTextService_Impl {
         let Some(tm) = ptim.as_ref() else {
             return Ok(());
         };
-        let sink: ITfKeyEventSink = self.to_interface();
+        let sink = self.as_interface_ref::<ITfKeyEventSink>().to_owned();
         let km = BanglaKeyTextService::keystroke_mgr(tm)?;
         unsafe {
             km.AdviseKeyEventSink(tid, &sink, true)?;
@@ -101,29 +102,29 @@ impl ITfKeyEventSink_Impl for BanglaKeyTextService_Impl {
     fn OnTestKeyDown(
         &self,
         _pic: Ref<'_, ITfContext>,
-        wparam: usize,
-        _lparam: isize,
+        wparam: WPARAM,
+        _lparam: LPARAM,
     ) -> Result<BOOL> {
-        let (label, mods) = translate_vk(wparam as u32);
+        let vk = wparam.0 as u32;
+        let (label, mods) = translate_vk(vk);
         let st = self.state.borrow();
         let should_eat = !mods.ctrl
             && !mods.alt
-            && (wparam as u32 == 0x08 && !st.session.current_preedit().is_empty()
-                || label.is_some());
+            && ((vk == 0x08 && !st.session.current_preedit().is_empty()) || label.is_some());
         Ok(should_eat.into())
     }
 
     fn OnKeyDown(
         &self,
         pic: Ref<'_, ITfContext>,
-        wparam: usize,
-        _lparam: isize,
+        wparam: WPARAM,
+        _lparam: LPARAM,
     ) -> Result<BOOL> {
         let Some(context) = pic.as_ref() else {
             return Ok(false.into());
         };
 
-        let vk = wparam as u32;
+        let vk = wparam.0 as u32;
         let (label, mods) = translate_vk(vk);
 
         let action = {
@@ -144,7 +145,7 @@ impl ITfKeyEventSink_Impl for BanglaKeyTextService_Impl {
         let client_id = self.state.borrow().client_id;
         let session: ITfEditSession = BanglaKeyEditSession {
             context: context.clone(),
-            service: self.to_interface(),
+            service: self.as_interface_ref::<ITfTextInputProcessor>().to_owned(),
             commit_text: action.commit,
             preedit_text: action.preedit.clone(),
         }
@@ -176,8 +177,8 @@ impl ITfKeyEventSink_Impl for BanglaKeyTextService_Impl {
     fn OnTestKeyUp(
         &self,
         _pic: Ref<'_, ITfContext>,
-        _wparam: usize,
-        _lparam: isize,
+        _wparam: WPARAM,
+        _lparam: LPARAM,
     ) -> Result<BOOL> {
         Ok(false.into())
     }
@@ -185,8 +186,8 @@ impl ITfKeyEventSink_Impl for BanglaKeyTextService_Impl {
     fn OnKeyUp(
         &self,
         _pic: Ref<'_, ITfContext>,
-        _wparam: usize,
-        _lparam: isize,
+        _wparam: WPARAM,
+        _lparam: LPARAM,
     ) -> Result<BOOL> {
         Ok(false.into())
     }

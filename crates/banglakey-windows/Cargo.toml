@@ -21,8 +21,8 @@ banglakey-core.workspace = true
 # Only link Win32 APIs when targeting Windows; never pull in WinHTTP, WinINet,
 # WinSock, or Windows Error Reporting (WER).
 [target.'cfg(windows)'.dependencies]
+windows-core.workspace = true
 windows = { version = "0.62", default-features = false, features = [
-    "implement",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",

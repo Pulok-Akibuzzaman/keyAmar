@@ -6,8 +6,8 @@
 
 use banglakey_core::{BanglaKeySession, KeyModifiers, PrivacyGuard};
 use jni::errors::ThrowRuntimeExAndDefault;
-use jni::objects::{JClass, JString};
-use jni::sys::{jint, jobjectArray, jstring};
+use jni::objects::{JClass, JObjectArray, JString};
+use jni::sys::{jboolean, jint, jobjectArray, jstring, JNI_FALSE, JNI_TRUE};
 use jni::EnvUnowned;
 use std::sync::{Mutex, OnceLock};
 
@@ -67,7 +67,7 @@ pub extern "system" fn Java_org_banglakey_ime_RustBridge_nativeInit<'local>(
                 "offline={},zero_telemetry={},zero_network={}",
                 manifest.offline_only, manifest.zero_telemetry, manifest.zero_network_deps
             );
-            Ok(env.new_string(status)?.into_raw())
+            Ok(JString::from_str(env, &status)?.into_raw())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -79,7 +79,7 @@ pub extern "system" fn Java_org_banglakey_ime_RustBridge_nativeProcessKey<'local
     mut unowned_env: EnvUnowned<'local>,
     _class: JClass<'local>,
     key_code: jint,
-    shift: bool,
+    shift: jboolean,
 ) -> jstring {
     unowned_env
         .with_env(|env| -> jni::errors::Result<jstring> {
@@ -92,7 +92,7 @@ pub extern "system" fn Java_org_banglakey_ime_RustBridge_nativeProcessKey<'local
                     let mut buf = [0u8; 4];
                     let label = ch.encode_utf8(&mut buf);
                     let mods = KeyModifiers {
-                        shift,
+                        shift: shift != JNI_FALSE,
                         ..KeyModifiers::default()
                     };
                     let act = guard.process_key(label, mods);
@@ -101,7 +101,7 @@ pub extern "system" fn Java_org_banglakey_ime_RustBridge_nativeProcessKey<'local
                     format_action_payload("", None, false)
                 }
             };
-            Ok(env.new_string(payload)?.into_raw())
+            Ok(JString::from_str(env, &payload)?.into_raw())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -115,7 +115,7 @@ pub extern "system" fn Java_org_banglakey_ime_RustBridge_nativeGetSuggestions<'l
 ) -> jobjectArray {
     unowned_env
         .with_env(|env| -> jni::errors::Result<jobjectArray> {
-            let partial_rust: String = env.get_string(&partial)?.into();
+            let partial_rust = partial.try_to_string(env)?;
             let words: Vec<String> = {
                 let guard = session_mutex().lock().unwrap_or_else(|e| e.into_inner());
                 let preedit = guard.current_preedit();
@@ -132,12 +132,11 @@ pub extern "system" fn Java_org_banglakey_ime_RustBridge_nativeGetSuggestions<'l
                     .collect()
             };
 
-            let string_cls = env.find_class("java/lang/String")?;
-            let empty = env.new_string("")?;
-            let arr = env.new_object_array(words.len() as i32, string_cls, &empty)?;
+            let empty = JString::from_str(env, "")?;
+            let arr = JObjectArray::<JString>::new(env, words.len(), &empty)?;
             for (idx, word) in words.iter().enumerate() {
-                let jword = env.new_string(word)?;
-                env.set_object_array_element(&arr, idx as i32, &jword)?;
+                let jword = JString::from_str(env, word)?;
+                arr.set_element(env, idx, &jword)?;
             }
             Ok(arr.into_raw())
         })
@@ -150,12 +149,13 @@ pub extern "system" fn Java_org_banglakey_ime_RustBridge_nativeSwitchLayout<'loc
     mut unowned_env: EnvUnowned<'local>,
     _class: JClass<'local>,
     layout_name: JString<'local>,
-) -> bool {
+) -> jboolean {
     unowned_env
-        .with_env(|env| -> jni::errors::Result<bool> {
-            let layout: String = env.get_string(&layout_name)?.into();
+        .with_env(|env| -> jni::errors::Result<jboolean> {
+            let layout = layout_name.try_to_string(env)?;
             let mut guard = session_mutex().lock().unwrap_or_else(|e| e.into_inner());
-            Ok(guard.switch_layout(&layout).is_ok())
+            let ok = guard.switch_layout(&layout).is_ok();
+            Ok(if ok { JNI_TRUE } else { JNI_FALSE })
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -172,7 +172,7 @@ pub extern "system" fn Java_org_banglakey_ime_RustBridge_nativeCommit<'local>(
                 let mut guard = session_mutex().lock().unwrap_or_else(|e| e.into_inner());
                 guard.commit().unwrap_or_default()
             };
-            Ok(env.new_string(committed)?.into_raw())
+            Ok(JString::from_str(env, &committed)?.into_raw())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }

@@ -12,11 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@cargo-deb
+
       - name: Install Linux IME & packaging toolchains
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake g++ libfcitx5core-dev pkg-config rpm flatpak-builder
-          cargo install cargo-deb --locked
+          sudo apt-get install -y cmake g++ libfcitx5core-dev pkg-config
 
       - name: Build IBus & Fcitx5 Rust targets
         run: |

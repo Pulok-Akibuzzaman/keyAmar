@@ -16,14 +16,18 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+      - uses: taiki-e/install-action@cargo-ndk
 
-      - name: Install cargo-ndk and NDK
+      - name: Install Android NDK and build-tools
         run: |
+          yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "ndk;27.2.12479018" "build-tools;35.0.0" "platforms;android-35"
-          cargo install cargo-ndk --locked
 
       - name: Compile Rust JNI libraries for all Android ABIs
         env:
@@ -41,7 +45,7 @@ jobs:
         working-directory: android
         run: gradle assembleRelease
 
-      - name: Privacy Audit — Assert NO INTERNET permission in APK
+      - name: Privacy Audit — Assert NO network permissions in APK
         run: |
           APK_PATH=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n1)
           echo "Auditing APK permissions for: $APK_PATH"

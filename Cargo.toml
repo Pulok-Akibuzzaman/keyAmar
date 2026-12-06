@@ -31,9 +31,10 @@ hashbrown = { version = "0.16.1", default-features = false, features = ["default
 
 # Windows TSF IME
 windows = { version = "0.62", default-features = false }
+windows-core = { version = "0.62", default-features = false, features = ["std"] }
 
 # Linux IBus D-Bus (Unix socket IPC only — never TCP/HTTP/TLS)
-zbus = { version = "6.6.0", default-features = false, features = ["tokio"] }
+zbus = { version = "6.6.0", default-features = false, features = ["tokio", "service", "proxy"] }
 tokio = { version = "1.44", default-features = false, features = ["rt", "macros", "net", "sync"] }
 
 # Android JNI

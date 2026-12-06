@@ -17,11 +17,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - uses: taiki-e/install-action@wasm-pack
 
-      - name: Install wasm-pack & build WASM bundle
-        run: |
-          cargo install wasm-pack --locked
-          wasm-pack build crates/banglakey-web --release --target web --out-dir ../../web/pkg
+      - name: Build WASM bundle
+        run: wasm-pack build crates/banglakey-web --release --target web --out-dir ../../web/pkg
 
       - name: Privacy Audit — Assert zero network calls in JS widget & WASM glue
         run: |
