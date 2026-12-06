@@ -19,14 +19,14 @@ tokio.workspace = true
 [package.metadata.deb]
 maintainer = "Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>"
 copyright = "2026, BanglaKey Contributors"
-license-file = ["../../LICENSE-MIT", "0"]
+license-file = ["LICENSE-MIT", "0"]
 depends = "$auto, ibus"
 section = "utils"
 priority = "optional"
 assets = [
-    ["../../target/release/banglakey-ibus", "usr/libexec/banglakey-ibus", "755"],
-    ["../../linux/ibus/banglakey.xml", "usr/share/ibus/component/banglakey.xml", "644"],
-    ["../../linux/banglakey-settings.desktop", "usr/share/applications/banglakey-settings.desktop", "644"],
-    ["../../PRIVACY.md", "usr/share/doc/banglakey/PRIVACY.md", "644"],
+    ["target/release/banglakey-ibus", "usr/libexec/banglakey-ibus", "755"],
+    ["linux/ibus/banglakey.xml", "usr/share/ibus/component/banglakey.xml", "644"],
+    ["linux/banglakey-settings.desktop", "usr/share/applications/banglakey-settings.desktop", "644"],
+    ["PRIVACY.md", "usr/share/doc/banglakey/PRIVACY.md", "644"],
 ]
 

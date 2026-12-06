@@ -17,7 +17,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - uses: taiki-e/install-action@wasm-pack
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
 
       - name: Build WASM bundle
         run: wasm-pack build crates/banglakey-web --release --target web --out-dir ../../web/pkg

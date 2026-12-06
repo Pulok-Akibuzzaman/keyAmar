@@ -206,26 +206,24 @@ impl LayoutEngine {
         let first = chars.next();
         let is_single_char = chars.next().is_none();
 
-        if is_single_char {
-            if let Some(ch) = first {
-                if UnicodeUtils::is_pre_base_kar(ch) && self.pending_pre_kar.is_none() {
-                    self.pending_pre_kar = Some(ch);
-                    return LayoutOutput::Preedit(ch.to_string());
-                }
+        if let (Some(ch), true) = (first, is_single_char) {
+            if UnicodeUtils::is_pre_base_kar(ch) && self.pending_pre_kar.is_none() {
+                self.pending_pre_kar = Some(ch);
+                return LayoutOutput::Preedit(ch.to_string());
+            }
 
-                if let Some(pre_kar) = self.pending_pre_kar.take() {
-                    if UnicodeUtils::is_consonant(ch) {
-                        let mut out = String::with_capacity(8);
-                        out.push(ch);
-                        out.push(pre_kar);
-                        return LayoutOutput::Commit(UnicodeUtils::normalize(&out));
-                    }
-                    // Non-consonant arrived: flush pending pre-kar before the new character.
-                    let mut out = String::new();
-                    out.push(pre_kar);
+            if let Some(pre_kar) = self.pending_pre_kar.take() {
+                if UnicodeUtils::is_consonant(ch) {
+                    let mut out = String::with_capacity(8);
                     out.push(ch);
+                    out.push(pre_kar);
                     return LayoutOutput::Commit(UnicodeUtils::normalize(&out));
                 }
+                // Non-consonant arrived: flush pending pre-kar before the new character.
+                let mut out = String::new();
+                out.push(pre_kar);
+                out.push(ch);
+                return LayoutOutput::Commit(UnicodeUtils::normalize(&out));
             }
         }
 

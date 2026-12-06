@@ -45,7 +45,7 @@ impl UnicodeUtils {
     #[must_use]
     pub const fn is_bangla_char(ch: char) -> bool {
         let code = ch as u32;
-        code >= BANGLA_BLOCK_START && code <= BANGLA_BLOCK_END
+        (BANGLA_BLOCK_START..=BANGLA_BLOCK_END).contains(&code)
     }
 
     /// Returns `true` if `ch` is an independent Bangla vowel (`অ`..`ঔ`).
@@ -171,15 +171,8 @@ impl UnicodeUtils {
 
         if let Some(last) = chars.pop() {
             popped.push(last);
-            // If we popped a combining mark / kar / hasanta / nukta / candrabindu, keep
-            // pulling preceding hasanta-linked consonant or base character? Only strip
-            // the trailing scalar unless it's a ZWNJ/ZWJ + hasanta pair so users can
-            // edit conjuncts one character at a time cleanly, while keeping helper
-            // method `split_clusters` for whole-cluster inspection.
             if matches!(last, NUKTA | ZWJ | ZWNJ) {
-                if let Some(prev) = chars.pop() {
-                    popped.push(prev);
-                }
+                popped.extend(chars.pop());
             }
         }
 

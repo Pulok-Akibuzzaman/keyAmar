@@ -194,10 +194,10 @@ impl BanglaKeyIBusEngine {
         Ok(())
     }
 
-    #[zbus(signal, name = "CommitText")]
+    #[zbus(signal)]
     async fn commit_text(emitter: &SignalEmitter<'_>, text: OwnedValue) -> zbus::Result<()>;
 
-    #[zbus(signal, name = "UpdatePreeditText")]
+    #[zbus(signal)]
     async fn update_preedit_text(
         emitter: &SignalEmitter<'_>,
         text: OwnedValue,
@@ -206,16 +206,16 @@ impl BanglaKeyIBusEngine {
         mode: u32,
     ) -> zbus::Result<()>;
 
-    #[zbus(signal, name = "HidePreeditText")]
+    #[zbus(signal)]
     async fn hide_preedit_text(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
-    #[zbus(signal, name = "UpdateLookupTable")]
+    #[zbus(signal)]
     async fn update_lookup_table(
         emitter: &SignalEmitter<'_>,
         lookup_table: OwnedValue,
         visible: bool,
     ) -> zbus::Result<()>;
 
-    #[zbus(signal, name = "HideLookupTable")]
+    #[zbus(signal)]
     async fn hide_lookup_table(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 }

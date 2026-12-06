@@ -29,7 +29,7 @@ impl BanglaKeyFactory {
         let engine = BanglaKeyIBusEngine::new(&engine_name);
         self.conn
             .object_server()
-            .at(&path, engine)
+            .at(path.clone(), engine)
             .await
             .map_err(|err| fdo::Error::Failed(format!("failed to export engine: {err}")))?;
 

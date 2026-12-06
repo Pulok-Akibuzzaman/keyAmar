@@ -3,6 +3,7 @@
 #include <fcitx/addonfactory.h>
 #include <fcitx/addoninstance.h>
 #include <fcitx/candidatelist.h>
+#include <fcitx/candidateword.h>
 #include <fcitx/inputcontext.h>
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/inputpanel.h>
@@ -88,7 +89,9 @@ public:
             std::string word;
             while (std::getline(iss, word, '\t')) {
                 if (!word.empty()) {
-                    candidateList->append<BanglaKeyCandidateWord>(fcitx::Text(word), word);
+                    candidateList->append(
+                        std::make_unique<BanglaKeyCandidateWord>(fcitx::Text(word), word)
+                    );
                 }
             }
             panel.setCandidateList(std::move(candidateList));

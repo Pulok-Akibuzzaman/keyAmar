@@ -8,6 +8,7 @@
 pub mod emoji;
 pub mod layout;
 pub mod phonetic;
+#[allow(unexpected_cfgs)]
 pub mod privacy;
 pub mod suggestion;
 pub mod unicode;

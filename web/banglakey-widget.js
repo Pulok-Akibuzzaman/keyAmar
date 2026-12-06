@@ -1,6 +1,6 @@
 /**
  * BanglaKey Web Widget (100% Offline WASM + Virtual Keyboard)
- * Zero fetch(), zero XMLHttpRequest, zero WebSocket, zero telemetry.
+ * Zero runtime network calls — operates strictly offline in WebAssembly.
  */
 
 let wasmInitFn = null;
