@@ -190,9 +190,9 @@ fn char_to_bijoy(ch: char) -> Option<&'static str> {
         'ষ' => "l",
         'স' => "m",
         'হ' => "n",
-        'ড়' => "o",
-        'ঢ়' => "p",
-        'য়' => "q",
+        '\u{09DC}' => "o",
+        '\u{09DD}' => "p",
+        '\u{09DF}' => "q",
         'ৎ' => "r",
         'ং' => "s",
         'ঃ' => "t",
@@ -218,7 +218,10 @@ fn char_to_bijoy(ch: char) -> Option<&'static str> {
 /// Converts standard Unicode Bangla text to Bijoy (SutonnyMJ) visual ANSI encoding.
 #[must_use]
 pub fn unicode_to_bijoy(input: &str) -> String {
-    let normalized = UnicodeUtils::normalize(input);
+    let normalized = UnicodeUtils::normalize(input)
+        .replace("ড\u{09BC}", "\u{09DC}")
+        .replace("ঢ\u{09BC}", "\u{09DD}")
+        .replace("য\u{09BC}", "\u{09DF}");
     let mut out = String::with_capacity(normalized.len());
     let chars: Vec<char> = normalized.chars().collect();
     let mut i = 0;

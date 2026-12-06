@@ -366,8 +366,12 @@ pub fn damerau_levenshtein(a: &str, b: &str) -> usize {
 /// dental/retroflex, sibilant, and long/short vowel distinctions.
 #[must_use]
 pub fn phonetic_skeleton(bangla: &str) -> String {
-    let mut out = String::with_capacity(bangla.len());
-    for ch in bangla.chars() {
+    let precomposed = bangla
+        .replace("ড\u{09BC}", "\u{09DC}")
+        .replace("ঢ\u{09BC}", "\u{09DD}")
+        .replace("য\u{09BC}", "\u{09DF}");
+    let mut out = String::with_capacity(precomposed.len());
+    for ch in precomposed.chars() {
         let mapped = match ch {
             'অ' | 'আ' | 'া' => Some('a'),
             'ই' | 'ঈ' | 'ি' | 'ী' => Some('i'),
@@ -385,11 +389,11 @@ pub fn phonetic_skeleton(bangla: &str) -> String {
             'প' | 'ফ' => Some('p'),
             'ব' | 'ভ' => Some('b'),
             'ম' => Some('m'),
-            'র' | 'ড়' | 'ঢ়' | 'ঋ' | 'ৃ' => Some('r'),
+            'র' | '\u{09DC}' | '\u{09DD}' | 'ঋ' | 'ৃ' => Some('r'),
             'ল' => Some('l'),
             'শ' | 'ষ' | 'স' => Some('s'),
             'হ' | 'ঃ' => Some('h'),
-            'য়' => Some('y'),
+            '\u{09DF}' => Some('y'),
             // Ignore hasanta, chandrabindu, nukta when building coarse skeleton.
             '্' | 'ঁ' | '়' => None,
             other if other.is_ascii_alphanumeric() => Some(other.to_ascii_lowercase()),

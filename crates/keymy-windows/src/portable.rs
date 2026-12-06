@@ -1,12 +1,13 @@
-//! Portable (zero-install, USB-ready) Windows runner for KeyMy.
+//! Portable (zero-install, USB-ready) native Windows application for KeyMy.
 //!
 //! Inspired by Avro Keyboard 5.6.0 Portable, rewritten in pure Rust for
 //! minimal RAM/CPU footprint:
+//! - Launches natively as a Windows GUI app (zero console window) with a
+//!   draggable Avro-style floating top bar + system tray icon.
 //! - Writes ZERO Windows Registry keys and requires ZERO administrator rights.
 //! - Zero network calls, zero telemetry, zero AI training, zero WebViews.
-//! - Global `WH_KEYBOARD_LL` hook + `F12` Bangla/English toggle + Win32 GDI
-//!   preview/candidate popup + System Tray menu + built-in Unicode <-> Bijoy
-//!   clipboard converter and offline spell checker.
+
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 #[cfg(windows)]
 mod candidate_window;
@@ -20,8 +21,15 @@ fn main() {
     let _token = PrivacyGuard::OFFLINE_TOKEN;
 
     let args: Vec<String> = std::env::args().collect();
-    if handle_cli_args(&args) {
-        return;
+    if args.len() > 1 {
+        #[cfg(windows)]
+        unsafe {
+            use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
+            let _ = AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+        if handle_cli_args(&args) {
+            return;
+        }
     }
 
     #[cfg(windows)]
@@ -56,7 +64,7 @@ fn handle_cli_args(args: &[String]) -> bool {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
             "keymy-portable {} — Ultra-lightweight Rust Bangla Portable IME\n\n\
-             Launch with no arguments on Windows to run in the system tray (F12 toggles Bangla/English).\n\n\
+             Launch with no arguments on Windows to run natively with the floating top bar & tray icon (F12 toggles Bangla/English).\n\n\
              CLI Utilities (100% offline):\n  \
                --check                     Verify offline privacy guarantees & bundled engine\n  \
                --unicode-to-bijoy <text>   Convert Unicode Bangla to Bijoy ANSI\n  \
@@ -120,7 +128,16 @@ mod win_portable {
     };
     use std::cell::RefCell;
     use windows::core::{w, PCWSTR};
-    use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, WPARAM};
+    use windows::Win32::Foundation::{
+        COLORREF, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
+    };
+    use windows::Win32::Graphics::Gdi::{
+        BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
+        InvalidateRect, SelectObject, SetBkMode, SetTextColor, CLEARTYPE_QUALITY,
+        CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DT_CENTER, DT_NOPREFIX,
+        DT_SINGLELINE, DT_VCENTER, FF_SWISS, FW_SEMIBOLD, HFONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT,
+        TRANSPARENT,
+    };
     use windows::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
     };
@@ -139,19 +156,28 @@ mod win_portable {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         AppendMenuW, CallNextHookEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
-        DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW,
-        MessageBoxW, PostQuitMessage, RegisterClassExW, SetForegroundWindow, SetWindowsHookExW,
-        TrackPopupMenu, TranslateMessage, UnhookWindowsHookEx, HHOOK, IDI_APPLICATION,
-        KBDLLHOOKSTRUCT, LLKHF_INJECTED, MB_ICONINFORMATION, MB_OK, MF_CHECKED, MF_SEPARATOR,
-        MF_STRING, MF_UNCHECKED, MSG, TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, WH_KEYBOARD_LL, WM_COMMAND,
-        WM_DESTROY, WM_KEYDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_USER, WNDCLASSEXW,
+        DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics,
+        GetWindowRect, LoadIconW, MessageBoxW, PostQuitMessage, RegisterClassExW,
+        SetForegroundWindow, SetWindowPos, SetWindowsHookExW, ShowWindow, TrackPopupMenu,
+        TranslateMessage, UnhookWindowsHookEx, HHOOK, HWND_TOPMOST, IDI_APPLICATION,
+        KBDLLHOOKSTRUCT, LLKHF_INJECTED, MA_NOACTIVATE, MB_ICONINFORMATION, MB_OK, MF_CHECKED,
+        MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, SM_CXSCREEN, SWP_NOACTIVATE, SWP_NOSIZE,
+        SW_HIDE, SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, WH_KEYBOARD_LL, WM_COMMAND,
+        WM_DESTROY, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
+        WM_MOUSEMOVE, WM_PAINT, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_USER, WNDCLASSEXW, WS_BORDER,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
 
     const TRAY_CLASS: PCWSTR = w!("KeyMyPortableTrayWindow");
+    const BAR_CLASS: PCWSTR = w!("KeyMyPortableTopBar");
     const WM_TRAY_ICON: u32 = WM_USER + 42;
     const TRAY_ICON_ID: u32 = 1;
     const CF_UNICODETEXT_ID: u32 = 13;
 
+    const BAR_WIDTH: i32 = 436;
+    const BAR_HEIGHT: i32 = 34;
+
+    const IDM_TOGGLE_BAR: usize = 1000;
     const IDM_TOGGLE_BANGLA: usize = 1001;
     const IDM_LAYOUT_AVRO: usize = 1002;
     const IDM_LAYOUT_BIJOY: usize = 1003;
@@ -170,9 +196,14 @@ mod win_portable {
         session: KeyMySession,
         bangla_active: bool,
         dark_theme: bool,
+        bar_visible: bool,
+        dragging: bool,
+        drag_offset_x: i32,
+        drag_offset_y: i32,
         displayed_utf16_len: usize,
         candidate_win: CandidateWindow,
         tray_hwnd: Option<HWND>,
+        bar_hwnd: Option<HWND>,
         hook: Option<HHOOK>,
     }
 
@@ -183,16 +214,25 @@ mod win_portable {
     pub fn run_portable_tray_ime() {
         unsafe {
             let hinstance = GetModuleHandleW(None).unwrap_or_default();
-            let wc = WNDCLASSEXW {
+            let tray_wc = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
                 lpfnWndProc: Some(tray_wnd_proc),
                 hInstance: hinstance.into(),
                 lpszClassName: TRAY_CLASS,
                 ..Default::default()
             };
-            let _ = RegisterClassExW(&wc);
+            let _ = RegisterClassExW(&tray_wc);
 
-            let Ok(hwnd) = CreateWindowExW(
+            let bar_wc = WNDCLASSEXW {
+                cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+                lpfnWndProc: Some(bar_wnd_proc),
+                hInstance: hinstance.into(),
+                lpszClassName: BAR_CLASS,
+                ..Default::default()
+            };
+            let _ = RegisterClassExW(&bar_wc);
+
+            let Ok(tray_hwnd) = CreateWindowExW(
                 Default::default(),
                 TRAY_CLASS,
                 w!("keyMy Portable"),
@@ -209,6 +249,24 @@ mod win_portable {
                 return;
             };
 
+            let screen_w = GetSystemMetrics(SM_CXSCREEN).max(640);
+            let bar_x = (screen_w - BAR_WIDTH) / 2;
+            let bar_hwnd = CreateWindowExW(
+                WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                BAR_CLASS,
+                w!("keyMy Top Bar"),
+                WS_POPUP | WS_BORDER,
+                bar_x,
+                10,
+                BAR_WIDTH,
+                BAR_HEIGHT,
+                None,
+                None,
+                Some(hinstance.into()),
+                None,
+            )
+            .ok();
+
             let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(low_level_keyboard_proc), None, 0).ok();
 
             let session = KeyMySession::new().expect("bundled keyMy core valid");
@@ -217,14 +275,23 @@ mod win_portable {
                     session,
                     bangla_active: true,
                     dark_theme: false,
+                    bar_visible: bar_hwnd.is_some(),
+                    dragging: false,
+                    drag_offset_x: 0,
+                    drag_offset_y: 0,
                     displayed_utf16_len: 0,
                     candidate_win: CandidateWindow::new(),
-                    tray_hwnd: Some(hwnd),
+                    tray_hwnd: Some(tray_hwnd),
+                    bar_hwnd,
                     hook,
                 });
             });
 
-            add_or_update_tray_icon(hwnd, true, "avro-phonetic", true);
+            if let Some(bh) = bar_hwnd {
+                let _ = ShowWindow(bh, SW_SHOWNOACTIVATE);
+                let _ = InvalidateRect(Some(bh), None, true);
+            }
+            add_or_update_tray_icon(tray_hwnd, true, "avro-phonetic", true);
 
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -237,10 +304,13 @@ mod win_portable {
                     if let Some(h) = st.hook.take() {
                         let _ = UnhookWindowsHookEx(h);
                     }
+                    if let Some(bh) = st.bar_hwnd.take() {
+                        let _ = DestroyWindow(bh);
+                    }
                     st.candidate_win.hide();
                 }
             });
-            remove_tray_icon(hwnd);
+            remove_tray_icon(tray_hwnd);
         }
     }
 
@@ -288,6 +358,227 @@ mod win_portable {
         let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
     }
 
+    fn repaint_bar() {
+        STATE.with(|cell| {
+            if let Some(st) = cell.borrow().as_ref() {
+                if let Some(bh) = st.bar_hwnd {
+                    unsafe {
+                        let _ = InvalidateRect(Some(bh), None, true);
+                    }
+                }
+            }
+        });
+    }
+
+    fn toggle_top_bar() {
+        STATE.with(|cell| {
+            if let Some(st) = cell.borrow_mut().as_mut() {
+                st.bar_visible = !st.bar_visible;
+                if let Some(bh) = st.bar_hwnd {
+                    unsafe {
+                        let _ = ShowWindow(
+                            bh,
+                            if st.bar_visible {
+                                SW_SHOWNOACTIVATE
+                            } else {
+                                SW_HIDE
+                            },
+                        );
+                    }
+                }
+            }
+        });
+    }
+
+    unsafe extern "system" fn bar_wnd_proc(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        match msg {
+            WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+            WM_LBUTTONDOWN => {
+                let x = (lparam.0 & 0xFFFF) as i16 as i32;
+                let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
+                if (96..226).contains(&x) {
+                    toggle_bangla_mode();
+                } else if (230..312).contains(&x) {
+                    let tray = STATE.with(|c| c.borrow().as_ref().and_then(|s| s.tray_hwnd));
+                    if let Some(th) = tray {
+                        show_tray_menu(th);
+                    }
+                } else if (316..396).contains(&x) {
+                    let tray = STATE.with(|c| c.borrow().as_ref().and_then(|s| s.tray_hwnd));
+                    if let Some(th) = tray {
+                        convert_clipboard(th, true);
+                    }
+                } else if x >= 400 {
+                    toggle_top_bar();
+                } else {
+                    let mut pt = POINT::default();
+                    let mut rc = RECT::default();
+                    let _ = GetCursorPos(&mut pt);
+                    let _ = GetWindowRect(hwnd, &mut rc);
+                    STATE.with(|c| {
+                        if let Some(st) = c.borrow_mut().as_mut() {
+                            st.dragging = true;
+                            st.drag_offset_x = pt.x - rc.left;
+                            st.drag_offset_y = pt.y - rc.top;
+                        }
+                    });
+                    let _ = y;
+                }
+                LRESULT(0)
+            }
+            WM_MOUSEMOVE => {
+                let dragging_info = STATE.with(|c| {
+                    c.borrow()
+                        .as_ref()
+                        .filter(|s| s.dragging)
+                        .map(|s| (s.drag_offset_x, s.drag_offset_y))
+                });
+                if let Some((ox, oy)) = dragging_info {
+                    let mut pt = POINT::default();
+                    let _ = GetCursorPos(&mut pt);
+                    let _ = SetWindowPos(
+                        hwnd,
+                        Some(HWND_TOPMOST),
+                        pt.x - ox,
+                        pt.y - oy,
+                        0,
+                        0,
+                        SWP_NOSIZE | SWP_NOACTIVATE,
+                    );
+                }
+                LRESULT(0)
+            }
+            WM_LBUTTONUP => {
+                STATE.with(|c| {
+                    if let Some(st) = c.borrow_mut().as_mut() {
+                        st.dragging = false;
+                    }
+                });
+                LRESULT(0)
+            }
+            WM_RBUTTONUP => {
+                let tray = STATE.with(|c| c.borrow().as_ref().and_then(|s| s.tray_hwnd));
+                if let Some(th) = tray {
+                    show_tray_menu(th);
+                }
+                LRESULT(0)
+            }
+            WM_PAINT => {
+                let mut ps = PAINTSTRUCT::default();
+                let hdc = BeginPaint(hwnd, &mut ps);
+                STATE.with(|cell| {
+                    let borrow = cell.borrow();
+                    let Some(st) = borrow.as_ref() else {
+                        return;
+                    };
+                    let (bg, btn_bg, active_bg, fg, active_fg) = if st.dark_theme {
+                        (
+                            COLORREF(0x002B_1E14),
+                            COLORREF(0x0045_3222),
+                            COLORREF(0x00C8_641E),
+                            COLORREF(0x00F8_FAF8),
+                            COLORREF(0x00FF_FFFF),
+                        )
+                    } else {
+                        (
+                            COLORREF(0x00F5_F2EE),
+                            COLORREF(0x00FF_FFFF),
+                            COLORREF(0x002E_7D32),
+                            COLORREF(0x0024_1E17),
+                            COLORREF(0x00FF_FFFF),
+                        )
+                    };
+
+                    let bg_brush = CreateSolidBrush(bg);
+                    FillRect(hdc, &ps.rcPaint, bg_brush);
+                    let _ = DeleteObject(bg_brush.into());
+
+                    let font: HFONT = CreateFontW(
+                        15,
+                        0,
+                        0,
+                        0,
+                        FW_SEMIBOLD.0 as i32,
+                        0,
+                        0,
+                        0,
+                        DEFAULT_CHARSET,
+                        OUT_DEFAULT_PRECIS,
+                        CLIP_DEFAULT_PRECIS,
+                        CLEARTYPE_QUALITY,
+                        (DEFAULT_PITCH.0 | FF_SWISS.0) as u32,
+                        w!("Segoe UI"),
+                    );
+                    let old_font = SelectObject(hdc, font.into());
+                    SetBkMode(hdc, TRANSPARENT);
+
+                    let draw_chip = |left: i32, right: i32, fill: COLORREF, text_col: COLORREF, label: &str| {
+                        let mut rc = RECT {
+                            left,
+                            top: 4,
+                            right,
+                            bottom: BAR_HEIGHT - 4,
+                        };
+                        let br = CreateSolidBrush(fill);
+                        FillRect(hdc, &rc, br);
+                        let _ = DeleteObject(br.into());
+                        SetTextColor(hdc, text_col);
+                        let mut wtxt: Vec<u16> = label.encode_utf16().collect();
+                        let _ = DrawTextW(
+                            hdc,
+                            &mut wtxt,
+                            &mut rc,
+                            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                        );
+                    };
+
+                    SetTextColor(hdc, fg);
+                    let mut brand_rc = RECT {
+                        left: 6,
+                        top: 4,
+                        right: 92,
+                        bottom: BAR_HEIGHT - 4,
+                    };
+                    let mut brand_w: Vec<u16> = "⋮ keyMy".encode_utf16().collect();
+                    let _ = DrawTextW(
+                        hdc,
+                        &mut brand_w,
+                        &mut brand_rc,
+                        DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                    );
+
+                    let mode_label = if st.bangla_active {
+                        match st.session.active_layout_id() {
+                            "bijoy-classic" => "বিজয় (F12)",
+                            "probhat" => "প্রভাত (F12)",
+                            "national-jatiya" => "জাতীয় (F12)",
+                            _ => "অভ্র (F12)",
+                        }
+                    } else {
+                        "EN (F12)"
+                    };
+                    let mode_fill = if st.bangla_active { active_bg } else { btn_bg };
+                    let mode_fg = if st.bangla_active { active_fg } else { fg };
+                    draw_chip(96, 226, mode_fill, mode_fg, mode_label);
+                    draw_chip(230, 312, btn_bg, fg, "Menu ▾");
+                    draw_chip(316, 396, btn_bg, fg, "Uni→Bijoy");
+                    draw_chip(400, 430, btn_bg, fg, "–");
+
+                    SelectObject(hdc, old_font);
+                    let _ = DeleteObject(font.into());
+                });
+                let _ = EndPaint(hwnd, &ps);
+                LRESULT(0)
+            }
+            _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+        }
+    }
+
     unsafe extern "system" fn tray_wnd_proc(
         hwnd: HWND,
         msg: u32,
@@ -299,8 +590,8 @@ mod win_portable {
                 let event = (lparam.0 as u32) & 0xFFFF;
                 if event == WM_RBUTTONUP {
                     show_tray_menu(hwnd);
-                } else if event == windows::Win32::UI::WindowsAndMessaging::WM_LBUTTONDBLCLK {
-                    toggle_bangla_mode();
+                } else if event == WM_LBUTTONDBLCLK {
+                    toggle_top_bar();
                 }
                 LRESULT(0)
             }
@@ -328,7 +619,14 @@ mod win_portable {
             let cfg = st.session.config();
             let layout = st.session.active_layout_id();
 
-            let check_flag = |on: bool| if on { MF_STRING | MF_CHECKED } else { MF_STRING | MF_UNCHECKED };
+            let check_flag =
+                |on: bool| if on { MF_STRING | MF_CHECKED } else { MF_STRING | MF_UNCHECKED };
+            let _ = AppendMenuW(
+                menu,
+                check_flag(st.bar_visible),
+                IDM_TOGGLE_BAR,
+                w!("Show Floating Top Bar"),
+            );
             let _ = AppendMenuW(
                 menu,
                 check_flag(st.bangla_active),
@@ -444,10 +742,12 @@ mod win_portable {
                 }
             }
         });
+        repaint_bar();
     }
 
     fn handle_menu_command(hwnd: HWND, cmd: usize) {
         match cmd {
+            IDM_TOGGLE_BAR => toggle_top_bar(),
             IDM_TOGGLE_BANGLA => toggle_bangla_mode(),
             IDM_LAYOUT_AVRO | IDM_LAYOUT_BIJOY | IDM_LAYOUT_PROBHAT | IDM_LAYOUT_NATIONAL => {
                 let target = match cmd {
@@ -473,6 +773,7 @@ mod win_portable {
                         }
                     }
                 });
+                repaint_bar();
             }
             IDM_TOGGLE_PREVIEW => STATE.with(|cell| {
                 if let Some(st) = cell.borrow_mut().as_mut() {
@@ -496,12 +797,15 @@ mod win_portable {
                     st.session.config_mut().ascii_digits = next;
                 }
             }),
-            IDM_TOGGLE_DARK => STATE.with(|cell| {
-                if let Some(st) = cell.borrow_mut().as_mut() {
-                    st.dark_theme = !st.dark_theme;
-                    st.candidate_win.set_dark_theme(st.dark_theme);
-                }
-            }),
+            IDM_TOGGLE_DARK => {
+                STATE.with(|cell| {
+                    if let Some(st) = cell.borrow_mut().as_mut() {
+                        st.dark_theme = !st.dark_theme;
+                        st.candidate_win.set_dark_theme(st.dark_theme);
+                    }
+                });
+                repaint_bar();
+            }
             IDM_CLIP_UNI_TO_BIJOY => convert_clipboard(hwnd, true),
             IDM_CLIP_BIJOY_TO_UNI => convert_clipboard(hwnd, false),
             IDM_CLIP_SPELLCHECK => spellcheck_clipboard(hwnd),
