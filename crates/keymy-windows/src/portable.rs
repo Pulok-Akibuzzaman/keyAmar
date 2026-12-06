@@ -132,11 +132,12 @@ mod win_portable {
         COLORREF, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM,
     };
     use windows::Win32::Graphics::Gdi::{
-        BeginPaint, CreateFontW, CreateSolidBrush, DeleteObject, DrawTextW, EndPaint, FillRect,
-        InvalidateRect, SelectObject, SetBkMode, SetTextColor, CLEARTYPE_QUALITY,
-        CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DT_CENTER, DT_NOPREFIX,
-        DT_SINGLELINE, DT_VCENTER, FF_SWISS, FW_SEMIBOLD, HFONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT,
-        TRANSPARENT,
+        BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateFontW, CreatePen,
+        CreateRoundRectRgn, CreateSolidBrush, DeleteDC, DeleteObject, DrawTextW, EndPaint,
+        FillRect, InvalidateRect, RoundRect, SelectObject, SetBkMode, SetTextColor, SetWindowRgn,
+        CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DT_CENTER,
+        DT_LEFT, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, FF_SWISS, FW_BOLD, FW_SEMIBOLD, HFONT,
+        OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT,
     };
     use windows::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, GetClipboardData, OpenClipboard, SetClipboardData,
@@ -155,27 +156,34 @@ mod win_portable {
         NOTIFYICONDATAW,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        AppendMenuW, CallNextHookEx, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
-        DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics,
-        GetWindowRect, LoadIconW, MessageBoxW, PostQuitMessage, RegisterClassExW,
-        SetForegroundWindow, SetWindowPos, SetWindowsHookExW, ShowWindow, TrackPopupMenu,
-        TranslateMessage, UnhookWindowsHookEx, HHOOK, HWND_TOPMOST, IDI_APPLICATION,
-        KBDLLHOOKSTRUCT, LLKHF_INJECTED, MA_NOACTIVATE, MB_ICONINFORMATION, MB_OK, MF_CHECKED,
-        MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, SM_CXSCREEN, SWP_NOACTIVATE, SWP_NOSIZE,
-        SW_HIDE, SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, WH_KEYBOARD_LL, WM_COMMAND,
-        WM_DESTROY, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
-        WM_MOUSEMOVE, WM_PAINT, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_USER, WNDCLASSEXW, WS_BORDER,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        AppendMenuW, CallNextHookEx, CreateIconFromResourceEx, CreatePopupMenu, CreateWindowExW,
+        DefWindowProcW, DestroyIcon, DestroyMenu, DestroyWindow, DispatchMessageW, DrawIconEx,
+        GetCursorPos, GetMessageW, GetSystemMetrics, KillTimer, LoadIconW, MessageBoxW,
+        PostQuitMessage, RegisterClassExW, SetForegroundWindow, SetTimer, SetWindowPos,
+        SetWindowsHookExW, ShowWindow, TrackPopupMenu, TranslateMessage, UnhookWindowsHookEx,
+        DI_NORMAL, HHOOK, HICON, HWND_TOPMOST, IDI_APPLICATION, KBDLLHOOKSTRUCT, LLKHF_INJECTED,
+        LR_DEFAULTCOLOR, MA_NOACTIVATE, MB_ICONINFORMATION, MB_OK, MF_CHECKED, MF_SEPARATOR,
+        MF_STRING, MF_UNCHECKED, MSG, SM_CXSCREEN, SWP_NOACTIVATE, SW_HIDE, SW_SHOWNOACTIVATE,
+        TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, WH_KEYBOARD_LL, WM_COMMAND, WM_DESTROY, WM_KEYDOWN,
+        WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_PAINT, WM_RBUTTONUP,
+        WM_SYSKEYDOWN, WM_TIMER, WM_USER, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        WS_EX_TOPMOST, WS_POPUP,
     };
 
+    const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/keyamar-icon-64.png");
     const TRAY_CLASS: PCWSTR = w!("KeyMyPortableTrayWindow");
-    const BAR_CLASS: PCWSTR = w!("KeyMyPortableTopBar");
+    const BAR_CLASS: PCWSTR = w!("KeyMyPortableDynamicIsland");
     const WM_TRAY_ICON: u32 = WM_USER + 42;
     const TRAY_ICON_ID: u32 = 1;
+    const ISLAND_TIMER_ID: usize = 1;
     const CF_UNICODETEXT_ID: u32 = 13;
 
-    const BAR_WIDTH: i32 = 436;
-    const BAR_HEIGHT: i32 = 34;
+    const PEEK_WIDTH: i32 = 160;
+    const PEEK_HEIGHT: i32 = 12;
+    const COMPACT_WIDTH: i32 = 318;
+    const COMPACT_HEIGHT: i32 = 38;
+    const EXPANDED_WIDTH: i32 = 560;
+    const EXPANDED_HEIGHT: i32 = 154;
 
     const IDM_TOGGLE_BAR: usize = 1000;
     const IDM_TOGGLE_BANGLA: usize = 1001;
@@ -189,21 +197,38 @@ mod win_portable {
     const IDM_TOGGLE_ASCII_DIGITS: usize = 1012;
     const IDM_TOGGLE_DARK: usize = 1013;
     const IDM_TOGGLE_BIJOY_ANSI: usize = 1014;
+    const IDM_TOGGLE_AUTOHIDE: usize = 1015;
     const IDM_CLIP_UNI_TO_BIJOY: usize = 1020;
     const IDM_CLIP_BIJOY_TO_UNI: usize = 1021;
     const IDM_CLIP_SPELLCHECK: usize = 1022;
     const IDM_EXIT: usize = 1099;
 
+    struct IslandButton {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+        cmd: usize,
+        label: String,
+        active: bool,
+    }
+
     struct PortableState {
         session: KeyMySession,
         bangla_active: bool,
         dark_theme: bool,
+        auto_hide: bool,
         bar_visible: bool,
-        dragging: bool,
-        drag_offset_x: i32,
-        drag_offset_y: i32,
+        expand_progress: f32,
+        target_expand: f32,
+        visibility_progress: f32,
+        unhover_ticks: u8,
+        cur_w: i32,
+        cur_h: i32,
+        cur_y: i32,
         displayed_utf16_len: usize,
         candidate_win: CandidateWindow,
+        app_icon: HICON,
         tray_hwnd: Option<HWND>,
         bar_hwnd: Option<HWND>,
         hook: Option<HHOOK>,
@@ -251,23 +276,39 @@ mod win_portable {
                 return;
             };
 
+            let app_icon = CreateIconFromResourceEx(
+                APP_ICON_PNG,
+                true,
+                0x0003_0000,
+                32,
+                32,
+                LR_DEFAULTCOLOR,
+            )
+            .unwrap_or_else(|_| LoadIconW(None, IDI_APPLICATION).unwrap_or_default());
+
             let screen_w = GetSystemMetrics(SM_CXSCREEN).max(640);
-            let bar_x = (screen_w - BAR_WIDTH) / 2;
+            let bar_x = (screen_w - COMPACT_WIDTH) / 2;
             let bar_hwnd = CreateWindowExW(
                 WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 BAR_CLASS,
-                w!("keyAmar Top Bar"),
-                WS_POPUP | WS_BORDER,
+                w!("keyAmar Dynamic Island"),
+                WS_POPUP,
                 bar_x,
-                10,
-                BAR_WIDTH,
-                BAR_HEIGHT,
+                6,
+                COMPACT_WIDTH,
+                COMPACT_HEIGHT,
                 None,
                 None,
                 Some(hinstance.into()),
                 None,
             )
             .ok();
+
+            if let Some(bh) = bar_hwnd {
+                let rgn = CreateRoundRectRgn(0, 0, COMPACT_WIDTH + 1, COMPACT_HEIGHT + 1, 22, 22);
+                let _ = SetWindowRgn(bh, Some(rgn), false);
+                let _ = SetTimer(Some(bh), ISLAND_TIMER_ID, 16, None);
+            }
 
             let hook = SetWindowsHookExW(WH_KEYBOARD_LL, Some(low_level_keyboard_proc), None, 0).ok();
 
@@ -276,13 +317,23 @@ mod win_portable {
                 *cell.borrow_mut() = Some(PortableState {
                     session,
                     bangla_active: true,
-                    dark_theme: false,
+                    dark_theme: true,
+                    auto_hide: false,
                     bar_visible: bar_hwnd.is_some(),
-                    dragging: false,
-                    drag_offset_x: 0,
-                    drag_offset_y: 0,
+                    expand_progress: 0.0,
+                    target_expand: 0.0,
+                    visibility_progress: 1.0,
+                    unhover_ticks: 0,
+                    cur_w: COMPACT_WIDTH,
+                    cur_h: COMPACT_HEIGHT,
+                    cur_y: 6,
                     displayed_utf16_len: 0,
-                    candidate_win: CandidateWindow::new(),
+                    candidate_win: {
+                        let mut cw = CandidateWindow::new();
+                        cw.set_dark_theme(true);
+                        cw
+                    },
+                    app_icon,
                     tray_hwnd: Some(tray_hwnd),
                     bar_hwnd,
                     hook,
@@ -291,9 +342,9 @@ mod win_portable {
 
             if let Some(bh) = bar_hwnd {
                 let _ = ShowWindow(bh, SW_SHOWNOACTIVATE);
-                let _ = InvalidateRect(Some(bh), None, true);
+                let _ = InvalidateRect(Some(bh), None, false);
             }
-            add_or_update_tray_icon(tray_hwnd, true, "avro-phonetic", true);
+            add_or_update_tray_icon(tray_hwnd, true, "avro-phonetic", true, app_icon);
 
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -307,7 +358,11 @@ mod win_portable {
                         let _ = UnhookWindowsHookEx(h);
                     }
                     if let Some(bh) = st.bar_hwnd.take() {
+                        let _ = KillTimer(Some(bh), ISLAND_TIMER_ID);
                         let _ = DestroyWindow(bh);
+                    }
+                    if !st.app_icon.is_invalid() {
+                        let _ = DestroyIcon(st.app_icon);
                     }
                     st.candidate_win.hide();
                 }
@@ -334,15 +389,20 @@ mod win_portable {
         add: bool,
         layout_id: &str,
         bangla_active: bool,
+        icon: HICON,
     ) {
-        let icon = LoadIconW(None, IDI_APPLICATION).unwrap_or_default();
+        let h_icon = if icon.is_invalid() {
+            LoadIconW(None, IDI_APPLICATION).unwrap_or_default()
+        } else {
+            icon
+        };
         let nid = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: hwnd,
             uID: TRAY_ICON_ID,
             uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
             uCallbackMessage: WM_TRAY_ICON,
-            hIcon: icon,
+            hIcon: h_icon,
             szTip: build_tip(bangla_active, layout_id),
             ..Default::default()
         };
@@ -392,6 +452,254 @@ mod win_portable {
         });
     }
 
+    fn build_expanded_buttons(st: &PortableState) -> Vec<IslandButton> {
+        let cfg = st.session.config();
+        let layout = st.session.active_layout_id();
+        vec![
+            // Row 1: Primary controls
+            IslandButton {
+                left: 204,
+                top: 8,
+                right: 292,
+                bottom: 34,
+                cmd: IDM_TOGGLE_BANGLA,
+                label: if st.bangla_active { "Bangla ON" } else { "English" }.to_string(),
+                active: st.bangla_active,
+            },
+            IslandButton {
+                left: 298,
+                top: 8,
+                right: 408,
+                bottom: 34,
+                cmd: IDM_TOGGLE_AUTOHIDE,
+                label: if st.auto_hide { "Auto-Hide: ON" } else { "Auto-Hide: OFF" }.to_string(),
+                active: st.auto_hide,
+            },
+            IslandButton {
+                left: 414,
+                top: 8,
+                right: 500,
+                bottom: 34,
+                cmd: IDM_TOGGLE_DARK,
+                label: if st.dark_theme { "Dark UI" } else { "Light UI" }.to_string(),
+                active: false,
+            },
+            IslandButton {
+                left: 506,
+                top: 8,
+                right: 546,
+                bottom: 34,
+                cmd: IDM_TOGGLE_BAR,
+                label: "–".to_string(),
+                active: false,
+            },
+            // Row 2: All keyAmar Layouts + Bijoy ANSI
+            IslandButton {
+                left: 14,
+                top: 42,
+                right: 100,
+                bottom: 70,
+                cmd: IDM_LAYOUT_AVRO,
+                label: "অভ্র Avro".to_string(),
+                active: layout == "avro-phonetic" && !cfg.bijoy_ansi_output,
+            },
+            IslandButton {
+                left: 106,
+                top: 42,
+                right: 192,
+                bottom: 70,
+                cmd: IDM_LAYOUT_BIJOY,
+                label: "বিজয় Uni".to_string(),
+                active: layout == "bijoy-classic" && !cfg.bijoy_ansi_output,
+            },
+            IslandButton {
+                left: 198,
+                top: 42,
+                right: 292,
+                bottom: 70,
+                cmd: IDM_TOGGLE_BIJOY_ANSI,
+                label: "বিজয় ANSI".to_string(),
+                active: cfg.bijoy_ansi_output,
+            },
+            IslandButton {
+                left: 298,
+                top: 42,
+                right: 382,
+                bottom: 70,
+                cmd: IDM_LAYOUT_UNIJOY,
+                label: "ইউনিজয়".to_string(),
+                active: layout == "unijoy" && !cfg.bijoy_ansi_output,
+            },
+            IslandButton {
+                left: 388,
+                top: 42,
+                right: 464,
+                bottom: 70,
+                cmd: IDM_LAYOUT_PROBHAT,
+                label: "প্রভাত".to_string(),
+                active: layout == "probhat" && !cfg.bijoy_ansi_output,
+            },
+            IslandButton {
+                left: 470,
+                top: 42,
+                right: 546,
+                bottom: 70,
+                cmd: IDM_LAYOUT_NATIONAL,
+                label: "জাতীয়".to_string(),
+                active: layout == "national-jatiya" && !cfg.bijoy_ansi_output,
+            },
+            // Row 3: keyAmar Toggles & Offline Tools
+            IslandButton {
+                left: 14,
+                top: 78,
+                right: 112,
+                bottom: 106,
+                cmd: IDM_TOGGLE_PREVIEW,
+                label: if cfg.preview_enabled { "Preview: ON" } else { "Preview: OFF" }.to_string(),
+                active: cfg.preview_enabled,
+            },
+            IslandButton {
+                left: 118,
+                top: 78,
+                right: 222,
+                bottom: 106,
+                cmd: IDM_TOGGLE_AUTOCORRECT,
+                label: if cfg.autocorrect_enabled { "Autocorrect" } else { "Auto: OFF" }.to_string(),
+                active: cfg.autocorrect_enabled,
+            },
+            IslandButton {
+                left: 228,
+                top: 78,
+                right: 312,
+                bottom: 106,
+                cmd: IDM_TOGGLE_ASCII_DIGITS,
+                label: if cfg.ascii_digits { "Digits: 0-9" } else { "Digits: ০-৯" }.to_string(),
+                active: cfg.ascii_digits,
+            },
+            IslandButton {
+                left: 318,
+                top: 78,
+                right: 400,
+                bottom: 106,
+                cmd: IDM_CLIP_UNI_TO_BIJOY,
+                label: "Uni→Bijoy".to_string(),
+                active: false,
+            },
+            IslandButton {
+                left: 406,
+                top: 78,
+                right: 486,
+                bottom: 106,
+                cmd: IDM_CLIP_BIJOY_TO_UNI,
+                label: "Bijoy→Uni".to_string(),
+                active: false,
+            },
+            IslandButton {
+                left: 492,
+                top: 78,
+                right: 546,
+                bottom: 106,
+                cmd: IDM_CLIP_SPELLCHECK,
+                label: "Spell".to_string(),
+                active: false,
+            },
+        ]
+    }
+
+    unsafe fn step_island_animation(hwnd: HWND) {
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let screen_w = GetSystemMetrics(SM_CXSCREEN).max(640);
+        let center_x = screen_w / 2;
+
+        let mut changed = false;
+        let mut new_rect = (0, 0, 0, 0, 22);
+
+        STATE.with(|cell| {
+            let mut borrow = cell.borrow_mut();
+            let Some(st) = borrow.as_mut() else {
+                return;
+            };
+            if !st.bar_visible {
+                return;
+            }
+
+            let is_expanded_area = st.expand_progress > 0.15;
+            let in_hover_zone = if is_expanded_area {
+                pt.x >= center_x - EXPANDED_WIDTH / 2 - 18
+                    && pt.x <= center_x + EXPANDED_WIDTH / 2 + 18
+                    && pt.y >= 0
+                    && pt.y <= 6 + EXPANDED_HEIGHT + 18
+            } else if st.auto_hide {
+                pt.x >= center_x - 170 && pt.x <= center_x + 170 && pt.y >= 0 && pt.y <= 22
+            } else {
+                pt.x >= center_x - COMPACT_WIDTH / 2 - 10
+                    && pt.x <= center_x + COMPACT_WIDTH / 2 + 10
+                    && pt.y >= 0
+                    && pt.y <= 6 + COMPACT_HEIGHT + 10
+            };
+
+            if in_hover_zone {
+                st.unhover_ticks = 0;
+                st.target_expand = 1.0;
+            } else if st.target_expand > 0.5 {
+                st.unhover_ticks = st.unhover_ticks.saturating_add(1);
+                if st.unhover_ticks > 18 {
+                    st.target_expand = 0.0;
+                }
+            }
+
+            let target_vis = if st.auto_hide && st.target_expand < 0.5 {
+                0.0
+            } else {
+                1.0
+            };
+
+            let prev_exp = st.expand_progress;
+            let prev_vis = st.visibility_progress;
+
+            st.expand_progress += (st.target_expand - st.expand_progress) * 0.24;
+            if (st.target_expand - st.expand_progress).abs() < 0.015 {
+                st.expand_progress = st.target_expand;
+            }
+
+            st.visibility_progress += (target_vis - st.visibility_progress) * 0.24;
+            if (target_vis - st.visibility_progress).abs() < 0.015 {
+                st.visibility_progress = target_vis;
+            }
+
+            let base_w = PEEK_WIDTH as f32 + (COMPACT_WIDTH - PEEK_WIDTH) as f32 * st.visibility_progress;
+            let base_h = PEEK_HEIGHT as f32 + (COMPACT_HEIGHT - PEEK_HEIGHT) as f32 * st.visibility_progress;
+            let base_y = 6.0 * st.visibility_progress;
+
+            let w = (base_w + (EXPANDED_WIDTH as f32 - base_w) * st.expand_progress).round() as i32;
+            let h = (base_h + (EXPANDED_HEIGHT as f32 - base_h) * st.expand_progress).round() as i32;
+            let y = (base_y + (6.0 - base_y) * st.expand_progress).round() as i32;
+            let radius = (12.0 + 10.0 * st.visibility_progress + 4.0 * st.expand_progress).round() as i32;
+
+            if w != st.cur_w
+                || h != st.cur_h
+                || y != st.cur_y
+                || (st.expand_progress - prev_exp).abs() > 0.001
+                || (st.visibility_progress - prev_vis).abs() > 0.001
+            {
+                st.cur_w = w;
+                st.cur_h = h;
+                st.cur_y = y;
+                changed = true;
+                new_rect = (center_x - w / 2, y, w, h, radius);
+            }
+        });
+
+        if changed {
+            let (x, y, w, h, radius) = new_rect;
+            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, w, h, SWP_NOACTIVATE);
+            let rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, radius, radius);
+            let _ = SetWindowRgn(hwnd, Some(rgn), true);
+            let _ = InvalidateRect(Some(hwnd), None, false);
+        }
+    }
+
     unsafe extern "system" fn bar_wnd_proc(
         hwnd: HWND,
         msg: u32,
@@ -400,69 +708,38 @@ mod win_portable {
     ) -> LRESULT {
         match msg {
             WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+            WM_TIMER => {
+                if wparam.0 == ISLAND_TIMER_ID {
+                    step_island_animation(hwnd);
+                }
+                LRESULT(0)
+            }
             WM_LBUTTONDOWN => {
                 let x = (lparam.0 & 0xFFFF) as i16 as i32;
                 let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as i32;
-                if (96..226).contains(&x) {
-                    toggle_bangla_mode();
-                } else if (230..312).contains(&x) {
-                    let tray = STATE.with(|c| c.borrow().as_ref().and_then(|s| s.tray_hwnd));
-                    if let Some(th) = tray {
-                        show_tray_menu(th);
-                    }
-                } else if (316..396).contains(&x) {
-                    let tray = STATE.with(|c| c.borrow().as_ref().and_then(|s| s.tray_hwnd));
-                    if let Some(th) = tray {
-                        convert_clipboard(th, true);
-                    }
-                } else if x >= 400 {
-                    toggle_top_bar();
-                } else {
-                    let mut pt = POINT::default();
-                    let mut rc = RECT::default();
-                    let _ = GetCursorPos(&mut pt);
-                    let _ = GetWindowRect(hwnd, &mut rc);
-                    STATE.with(|c| {
-                        if let Some(st) = c.borrow_mut().as_mut() {
-                            st.dragging = true;
-                            st.drag_offset_x = pt.x - rc.left;
-                            st.drag_offset_y = pt.y - rc.top;
+                let clicked_cmd = STATE.with(|cell| {
+                    let borrow = cell.borrow();
+                    let st = borrow.as_ref()?;
+                    if st.expand_progress > 0.7 {
+                        for b in build_expanded_buttons(st) {
+                            if x >= b.left && x <= b.right && y >= b.top && y <= b.bottom {
+                                return Some(b.cmd);
+                            }
                         }
-                    });
-                    let _ = y;
-                }
-                LRESULT(0)
-            }
-            WM_MOUSEMOVE => {
-                let dragging_info = STATE.with(|c| {
-                    c.borrow()
-                        .as_ref()
-                        .filter(|s| s.dragging)
-                        .map(|s| (s.drag_offset_x, s.drag_offset_y))
-                });
-                if let Some((ox, oy)) = dragging_info {
-                    let mut pt = POINT::default();
-                    let _ = GetCursorPos(&mut pt);
-                    let _ = SetWindowPos(
-                        hwnd,
-                        Some(HWND_TOPMOST),
-                        pt.x - ox,
-                        pt.y - oy,
-                        0,
-                        0,
-                        SWP_NOSIZE | SWP_NOACTIVATE,
-                    );
-                }
-                LRESULT(0)
-            }
-            WM_LBUTTONUP => {
-                STATE.with(|c| {
-                    if let Some(st) = c.borrow_mut().as_mut() {
-                        st.dragging = false;
+                        None
+                    } else {
+                        Some(IDM_TOGGLE_BANGLA)
                     }
                 });
+                if let Some(cmd) = clicked_cmd {
+                    let tray = STATE.with(|c| c.borrow().as_ref().and_then(|s| s.tray_hwnd));
+                    if let Some(th) = tray {
+                        handle_menu_command(th, cmd);
+                    }
+                }
                 LRESULT(0)
             }
+            WM_LBUTTONUP => LRESULT(0),
             WM_RBUTTONUP => {
                 let tray = STATE.with(|c| c.borrow().as_ref().and_then(|s| s.tray_hwnd));
                 if let Some(th) = tray {
@@ -472,36 +749,78 @@ mod win_portable {
             }
             WM_PAINT => {
                 let mut ps = PAINTSTRUCT::default();
-                let hdc = BeginPaint(hwnd, &mut ps);
+                let screen_hdc = BeginPaint(hwnd, &mut ps);
                 STATE.with(|cell| {
                     let borrow = cell.borrow();
                     let Some(st) = borrow.as_ref() else {
                         return;
                     };
-                    let (bg, btn_bg, active_bg, fg, active_fg) = if st.dark_theme {
-                        (
-                            COLORREF(0x002B_1E14),
-                            COLORREF(0x0045_3222),
-                            COLORREF(0x00C8_641E),
-                            COLORREF(0x00F8_FAF8),
-                            COLORREF(0x00FF_FFFF),
-                        )
-                    } else {
-                        (
-                            COLORREF(0x00F5_F2EE),
-                            COLORREF(0x00FF_FFFF),
-                            COLORREF(0x002E_7D32),
-                            COLORREF(0x0024_1E17),
-                            COLORREF(0x00FF_FFFF),
-                        )
-                    };
+                    let w = st.cur_w.max(1);
+                    let h = st.cur_h.max(1);
 
+                    // Double-buffered GDI paint for zero flicker during 60 FPS animations.
+                    let mem_dc = CreateCompatibleDC(Some(screen_hdc));
+                    let mem_bmp = CreateCompatibleBitmap(screen_hdc, w, h);
+                    let old_bmp = SelectObject(mem_dc, mem_bmp.into());
+
+                    let (bg, border_col, card_bg, active_bg, fg, muted_fg, active_fg) =
+                        if st.dark_theme {
+                            (
+                                COLORREF(0x001B_1510), // Deep obsidian dynamic island
+                                COLORREF(0x0047_392D),
+                                COLORREF(0x002B_241E),
+                                COLORREF(0x004A_A316), // Emerald Bangla accent
+                                COLORREF(0x00FA_F8F5),
+                                COLORREF(0x00B8_ADA3),
+                                COLORREF(0x00FF_FFFF),
+                            )
+                        } else {
+                            (
+                                COLORREF(0x00FA_F8F6),
+                                COLORREF(0x00D6_CEC4),
+                                COLORREF(0x00ED_E9E4),
+                                COLORREF(0x002E_7D32),
+                                COLORREF(0x001E_1B18),
+                                COLORREF(0x0066_5F58),
+                                COLORREF(0x00FF_FFFF),
+                            )
+                        };
+
+                    let outer_rc = RECT {
+                        left: 0,
+                        top: 0,
+                        right: w,
+                        bottom: h,
+                    };
                     let bg_brush = CreateSolidBrush(bg);
-                    FillRect(hdc, &ps.rcPaint, bg_brush);
+                    FillRect(mem_dc, &outer_rc, bg_brush);
+                    let border_pen = CreatePen(PS_SOLID, 1, border_col);
+                    let old_pen = SelectObject(mem_dc, border_pen.into());
+                    let old_brush = SelectObject(mem_dc, bg_brush.into());
+                    let _ = RoundRect(mem_dc, 0, 0, w, h, 24, 24);
+                    SelectObject(mem_dc, old_brush);
+                    SelectObject(mem_dc, old_pen);
+                    let _ = DeleteObject(border_pen.into());
                     let _ = DeleteObject(bg_brush.into());
 
-                    let font: HFONT = CreateFontW(
+                    let font_bold: HFONT = CreateFontW(
                         15,
+                        0,
+                        0,
+                        0,
+                        FW_BOLD.0 as i32,
+                        0,
+                        0,
+                        0,
+                        DEFAULT_CHARSET,
+                        OUT_DEFAULT_PRECIS,
+                        CLIP_DEFAULT_PRECIS,
+                        CLEARTYPE_QUALITY,
+                        (DEFAULT_PITCH.0 | FF_SWISS.0) as u32,
+                        w!("Segoe UI"),
+                    );
+                    let font_sm: HFONT = CreateFontW(
+                        13,
                         0,
                         0,
                         0,
@@ -516,68 +835,168 @@ mod win_portable {
                         (DEFAULT_PITCH.0 | FF_SWISS.0) as u32,
                         w!("Segoe UI"),
                     );
-                    let old_font = SelectObject(hdc, font.into());
-                    SetBkMode(hdc, TRANSPARENT);
+                    let old_font = SelectObject(mem_dc, font_bold.into());
+                    SetBkMode(mem_dc, TRANSPARENT);
 
-                    let draw_chip = |left: i32, right: i32, fill: COLORREF, text_col: COLORREF, label: &str| {
-                        let mut rc = RECT {
-                            left,
-                            top: 4,
-                            right,
-                            bottom: BAR_HEIGHT - 4,
-                        };
+                    let draw_pill = |left: i32,
+                                     top: i32,
+                                     right: i32,
+                                     bottom: i32,
+                                     fill: COLORREF,
+                                     txt_col: COLORREF,
+                                     label: &str| {
                         let br = CreateSolidBrush(fill);
-                        FillRect(hdc, &rc, br);
+                        let pen = CreatePen(PS_SOLID, 1, border_col);
+                        let p0 = SelectObject(mem_dc, pen.into());
+                        let b0 = SelectObject(mem_dc, br.into());
+                        let _ = RoundRect(mem_dc, left, top, right, bottom, 12, 12);
+                        SelectObject(mem_dc, b0);
+                        SelectObject(mem_dc, p0);
+                        let _ = DeleteObject(pen.into());
                         let _ = DeleteObject(br.into());
-                        SetTextColor(hdc, text_col);
+                        let mut rc = RECT {
+                            left: left + 3,
+                            top,
+                            right: right - 3,
+                            bottom,
+                        };
+                        SetTextColor(mem_dc, txt_col);
                         let mut wtxt: Vec<u16> = label.encode_utf16().collect();
                         let _ = DrawTextW(
-                            hdc,
+                            mem_dc,
                             &mut wtxt,
                             &mut rc,
                             DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
                         );
                     };
 
-                    SetTextColor(hdc, fg);
-                    let mut brand_rc = RECT {
-                        left: 6,
-                        top: 4,
-                        right: 92,
-                        bottom: BAR_HEIGHT - 4,
-                    };
-                    let mut brand_w: Vec<u16> = "⋮ keyAmar".encode_utf16().collect();
-                    let _ = DrawTextW(
-                        hdc,
-                        &mut brand_w,
-                        &mut brand_rc,
-                        DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
-                    );
-
-                    let mode_label = if st.bangla_active {
-                        if st.session.config().bijoy_ansi_output {
-                            "বিজয় ANSI"
-                        } else {
-                            match st.session.active_layout_id() {
-                                "bijoy-classic" => "বিজয় (F12)",
-                                "unijoy" => "ইউনিজয় (F12)",
-                                "probhat" => "প্রভাত (F12)",
-                                "national-jatiya" => "জাতীয় (F12)",
-                                _ => "অভ্র (F12)",
-                            }
+                    if st.expand_progress > 0.65 {
+                        // Expanded Interactive Dynamic Island
+                        if !st.app_icon.is_invalid() {
+                            let _ = DrawIconEx(
+                                mem_dc,
+                                14,
+                                10,
+                                st.app_icon,
+                                22,
+                                22,
+                                0,
+                                None,
+                                DI_NORMAL,
+                            );
                         }
-                    } else {
-                        "EN (F12)"
-                    };
-                    let mode_fill = if st.bangla_active { active_bg } else { btn_bg };
-                    let mode_fg = if st.bangla_active { active_fg } else { fg };
-                    draw_chip(96, 226, mode_fill, mode_fg, mode_label);
-                    draw_chip(230, 312, btn_bg, fg, "Menu ▾");
-                    draw_chip(316, 396, btn_bg, fg, "Uni→Bijoy");
-                    draw_chip(400, 430, btn_bg, fg, "–");
+                        SetTextColor(mem_dc, fg);
+                        let mut title_rc = RECT {
+                            left: 42,
+                            top: 8,
+                            right: 198,
+                            bottom: 34,
+                        };
+                        let mut title_w: Vec<u16> =
+                            "keyAmar • Bangla Vasha".encode_utf16().collect();
+                        let _ = DrawTextW(
+                            mem_dc,
+                            &mut title_w,
+                            &mut title_rc,
+                            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                        );
 
-                    SelectObject(hdc, old_font);
-                    let _ = DeleteObject(font.into());
+                        SelectObject(mem_dc, font_sm.into());
+                        for btn in build_expanded_buttons(st) {
+                            let fill = if btn.active { active_bg } else { card_bg };
+                            let tcol = if btn.active { active_fg } else { fg };
+                            draw_pill(
+                                btn.left,
+                                btn.top,
+                                btn.right,
+                                btn.bottom,
+                                fill,
+                                tcol,
+                                &btn.label,
+                            );
+                        }
+
+                        // Row 4: Live session stats & shortcuts
+                        let stats = st.session.stats();
+                        let status_line = format!(
+                            "Words: {}  |  Bangla chars: {}  |  Autocorrects: {}   •   F12 / Ctrl+Alt+B • Ctrl+Alt+V ANSI",
+                            stats.words_committed,
+                            stats.bangla_chars_committed,
+                            stats.autocorrects_applied
+                        );
+                        draw_pill(14, 114, 546, 142, card_bg, muted_fg, &status_line);
+                    } else if st.visibility_progress > 0.5 && h >= 26 {
+                        // Compact Pinned Dynamic Island Pill
+                        if !st.app_icon.is_invalid() {
+                            let _ = DrawIconEx(
+                                mem_dc,
+                                10,
+                                (h - 22) / 2,
+                                st.app_icon,
+                                22,
+                                22,
+                                0,
+                                None,
+                                DI_NORMAL,
+                            );
+                        }
+                        SetTextColor(mem_dc, fg);
+                        let mut brand_rc = RECT {
+                            left: 36,
+                            top: 4,
+                            right: 112,
+                            bottom: h - 4,
+                        };
+                        let mut brand_w: Vec<u16> = "keyAmar".encode_utf16().collect();
+                        let _ = DrawTextW(
+                            mem_dc,
+                            &mut brand_w,
+                            &mut brand_rc,
+                            DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                        );
+
+                        let mode_label = if st.bangla_active {
+                            if st.session.config().bijoy_ansi_output {
+                                "বিজয় ANSI"
+                            } else {
+                                match st.session.active_layout_id() {
+                                    "bijoy-classic" => "বিজয় • BN",
+                                    "unijoy" => "ইউনিজয় • BN",
+                                    "probhat" => "প্রভাত • BN",
+                                    "national-jatiya" => "জাতীয় • BN",
+                                    _ => "অভ্র • BN",
+                                }
+                            }
+                        } else {
+                            "English • EN"
+                        };
+                        SelectObject(mem_dc, font_sm.into());
+                        let mode_fill = if st.bangla_active { active_bg } else { card_bg };
+                        let mode_fg = if st.bangla_active { active_fg } else { fg };
+                        draw_pill(116, 6, 236, h - 6, mode_fill, mode_fg, mode_label);
+                        draw_pill(242, 6, w - 10, h - 6, card_bg, muted_fg, "Hover ▾");
+                    } else {
+                        // Auto-Hide Top Notch Indicator
+                        let pill_col = if st.bangla_active { active_bg } else { border_col };
+                        let dot_br = CreateSolidBrush(pill_col);
+                        let dot_rc = RECT {
+                            left: w / 2 - 28,
+                            top: (h - 4).max(2) / 2,
+                            right: w / 2 + 28,
+                            bottom: (h + 4).min(h - 2),
+                        };
+                        FillRect(mem_dc, &dot_rc, dot_br);
+                        let _ = DeleteObject(dot_br.into());
+                    }
+
+                    SelectObject(mem_dc, old_font);
+                    let _ = DeleteObject(font_bold.into());
+                    let _ = DeleteObject(font_sm.into());
+
+                    let _ = BitBlt(screen_hdc, 0, 0, w, h, Some(mem_dc), 0, 0, SRCCOPY);
+                    SelectObject(mem_dc, old_bmp);
+                    let _ = DeleteObject(mem_bmp.into());
+                    let _ = DeleteDC(mem_dc);
                 });
                 let _ = EndPaint(hwnd, &ps);
                 LRESULT(0)
@@ -632,7 +1051,13 @@ mod win_portable {
                 menu,
                 check_flag(st.bar_visible),
                 IDM_TOGGLE_BAR,
-                w!("Show Floating Top Bar"),
+                w!("Show Dynamic Island"),
+            );
+            let _ = AppendMenuW(
+                menu,
+                check_flag(st.auto_hide),
+                IDM_TOGGLE_AUTOHIDE,
+                w!("Auto-Hide Island (Top Hover)"),
             );
             let _ = AppendMenuW(
                 menu,
@@ -757,6 +1182,7 @@ mod win_portable {
                         false,
                         st.session.active_layout_id(),
                         st.bangla_active,
+                        st.app_icon,
                     );
                 }
             }
@@ -785,6 +1211,15 @@ mod win_portable {
     fn handle_menu_command(hwnd: HWND, cmd: usize) {
         match cmd {
             IDM_TOGGLE_BAR => toggle_top_bar(),
+            IDM_TOGGLE_AUTOHIDE => {
+                STATE.with(|cell| {
+                    if let Some(st) = cell.borrow_mut().as_mut() {
+                        st.auto_hide = !st.auto_hide;
+                        st.unhover_ticks = 0;
+                    }
+                });
+                repaint_bar();
+            }
             IDM_TOGGLE_BANGLA => toggle_bangla_mode(),
             IDM_TOGGLE_BIJOY_ANSI => toggle_bijoy_ansi_mode(),
             IDM_LAYOUT_AVRO
@@ -802,6 +1237,7 @@ mod win_portable {
                 STATE.with(|cell| {
                     if let Some(st) = cell.borrow_mut().as_mut() {
                         let _ = st.session.switch_layout(target);
+                        st.session.config_mut().bijoy_ansi_output = false;
                         st.displayed_utf16_len = 0;
                         st.candidate_win.hide();
                         if let Some(h) = st.tray_hwnd {
@@ -811,6 +1247,7 @@ mod win_portable {
                                     false,
                                     st.session.active_layout_id(),
                                     st.bangla_active,
+                                    st.app_icon,
                                 );
                             }
                         }
@@ -818,28 +1255,37 @@ mod win_portable {
                 });
                 repaint_bar();
             }
-            IDM_TOGGLE_PREVIEW => STATE.with(|cell| {
-                if let Some(st) = cell.borrow_mut().as_mut() {
-                    let next = !st.session.config().preview_enabled;
-                    st.session.config_mut().preview_enabled = next;
-                    st.session.config_mut().suggestions_enabled = next;
-                    if !next {
-                        st.candidate_win.hide();
+            IDM_TOGGLE_PREVIEW => {
+                STATE.with(|cell| {
+                    if let Some(st) = cell.borrow_mut().as_mut() {
+                        let next = !st.session.config().preview_enabled;
+                        st.session.config_mut().preview_enabled = next;
+                        st.session.config_mut().suggestions_enabled = next;
+                        if !next {
+                            st.candidate_win.hide();
+                        }
                     }
-                }
-            }),
-            IDM_TOGGLE_AUTOCORRECT => STATE.with(|cell| {
-                if let Some(st) = cell.borrow_mut().as_mut() {
-                    let next = !st.session.config().autocorrect_enabled;
-                    st.session.config_mut().autocorrect_enabled = next;
-                }
-            }),
-            IDM_TOGGLE_ASCII_DIGITS => STATE.with(|cell| {
-                if let Some(st) = cell.borrow_mut().as_mut() {
-                    let next = !st.session.config().ascii_digits;
-                    st.session.config_mut().ascii_digits = next;
-                }
-            }),
+                });
+                repaint_bar();
+            }
+            IDM_TOGGLE_AUTOCORRECT => {
+                STATE.with(|cell| {
+                    if let Some(st) = cell.borrow_mut().as_mut() {
+                        let next = !st.session.config().autocorrect_enabled;
+                        st.session.config_mut().autocorrect_enabled = next;
+                    }
+                });
+                repaint_bar();
+            }
+            IDM_TOGGLE_ASCII_DIGITS => {
+                STATE.with(|cell| {
+                    if let Some(st) = cell.borrow_mut().as_mut() {
+                        let next = !st.session.config().ascii_digits;
+                        st.session.config_mut().ascii_digits = next;
+                    }
+                });
+                repaint_bar();
+            }
             IDM_TOGGLE_DARK => {
                 STATE.with(|cell| {
                     if let Some(st) = cell.borrow_mut().as_mut() {
@@ -1075,6 +1521,11 @@ mod win_portable {
             replace_displayed_utf16(st.displayed_utf16_len, &commit);
             st.displayed_utf16_len = 0;
             st.candidate_win.hide();
+            if let Some(bh) = st.bar_hwnd {
+                unsafe {
+                    let _ = InvalidateRect(Some(bh), None, false);
+                }
+            }
             return;
         }
 

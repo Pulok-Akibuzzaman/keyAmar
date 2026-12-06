@@ -59,6 +59,12 @@ impl KeyMyTextService {
     }
 }
 
+impl Default for KeyMyTextService {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ITfTextInputProcessor_Impl for KeyMyTextService_Impl {
     fn Activate(&self, ptim: Ref<'_, ITfThreadMgr>, tid: u32) -> Result<()> {
         let Some(tm) = ptim.as_ref() else {
