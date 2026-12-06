@@ -6,22 +6,26 @@
 #![forbid(unsafe_code)]
 
 pub mod autocorrect;
+pub mod converter;
 pub mod emoji;
 pub mod layout;
 pub mod phonetic;
 #[allow(unexpected_cfgs)]
 pub mod privacy;
+pub mod spellcheck;
 pub mod suffix;
 pub mod suggestion;
 pub mod unicode;
 
 pub use autocorrect::{AutocorrectEngine, AutocorrectMatch};
+pub use converter::{bijoy_to_unicode, unicode_to_bijoy};
 pub use emoji::{symbols_for_category, SymbolCategory, SymbolEntry, BUILTIN_SYMBOLS};
 pub use layout::{
     KarReordering, KeyModifiers, LayoutDefinition, LayoutEngine, LayoutKind, LayoutOutput,
 };
 pub use phonetic::{MatchScope, MatchType, PhoneticEngine, PhoneticPattern, PhoneticRule};
 pub use privacy::{PrivacyAssertion, PrivacyGuard, PrivacyManifest};
+pub use spellcheck::{SpellCheckIssue, SpellChecker};
 pub use suffix::SuffixEngine;
 pub use suggestion::{
     damerau_levenshtein, phonetic_skeleton, separate_padding, Suggestion, SuggestionEngine,
@@ -29,8 +33,8 @@ pub use suggestion::{
 };
 pub use unicode::UnicodeUtils;
 
-use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// Errors returned by `keymy-core` initialization or layout loading.
@@ -138,7 +142,7 @@ pub struct KeyMySession {
     roman_buffer: String,
     active_candidates: Vec<Suggestion>,
     selected_index: usize,
-    selections: HashMap<String, String>,
+    selections: BTreeMap<String, String>,
 }
 
 impl KeyMySession {
@@ -158,7 +162,7 @@ impl KeyMySession {
             roman_buffer: String::new(),
             active_candidates: Vec::new(),
             selected_index: 0,
-            selections: HashMap::new(),
+            selections: BTreeMap::new(),
         })
     }
 
@@ -263,7 +267,7 @@ impl KeyMySession {
 
     /// Imports previously saved `(roman -> bangla)` candidate selections from local JSON.
     pub fn import_selections_json(&mut self, json: &str) -> Result<(), CoreError> {
-        let parsed: HashMap<String, String> = serde_json::from_str(json)
+        let parsed: BTreeMap<String, String> = serde_json::from_str(json)
             .map_err(|err| CoreError::InvalidDictionary(format!("selection parse error: {err}")))?;
         self.selections.extend(parsed);
         Ok(())

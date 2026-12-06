@@ -4,16 +4,20 @@
 use crate::candidate_window::CandidateWindow;
 use keymy_core::{KeyMySession, KeyModifiers};
 use std::cell::RefCell;
+use std::mem::ManuallyDrop;
+use std::rc::Rc;
 use windows::core::{implement, ComObjectInterface, Interface, Ref, Result, BOOL, GUID};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyboardState, ToUnicode, VK_CONTROL, VK_MENU, VK_SHIFT,
+    GetKeyboardState, ToUnicode, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_F12, VK_MENU, VK_RETURN,
+    VK_SHIFT, VK_SPACE, VK_TAB,
 };
 use windows::Win32::UI::TextServices::{
     ITfComposition, ITfCompositionSink, ITfCompositionSink_Impl, ITfContext, ITfContextComposition,
-    ITfEditSession, ITfEditSession_Impl, ITfKeyEventSink, ITfKeyEventSink_Impl, ITfKeystrokeMgr,
-    ITfRange, ITfTextInputProcessor, ITfTextInputProcessor_Impl, ITfThreadMgr,
-    TF_ES_ASYNCDONTCARE, TF_ES_READWRITE,
+    ITfEditSession, ITfEditSession_Impl, ITfInsertAtSelection, ITfKeyEventSink,
+    ITfKeyEventSink_Impl, ITfKeystrokeMgr, ITfTextInputProcessor, ITfTextInputProcessor_Impl,
+    ITfThreadMgr, INSERT_TEXT_AT_SELECTION_FLAGS, TF_AE_NONE, TF_ANCHOR_END, TF_ES_READWRITE,
+    TF_ES_SYNC, TF_IAS_QUERYONLY, TF_SELECTION, TF_SELECTIONSTYLE,
 };
 
 /// Unique COM Class ID for KeyMy Text Input Processor.
@@ -25,7 +29,7 @@ pub const GUID_KEYMY_PROFILE: GUID = GUID::from_u128(0x9b7e21d0_44a2_4b9c_89d1_7
 struct TsfState {
     thread_mgr: Option<ITfThreadMgr>,
     client_id: u32,
-    composition: Option<ITfComposition>,
+    composition: Rc<RefCell<Option<ITfComposition>>>,
     session: KeyMySession,
     candidate_win: CandidateWindow,
 }
@@ -43,7 +47,7 @@ impl KeyMyTextService {
             state: RefCell::new(TsfState {
                 thread_mgr: None,
                 client_id: 0,
-                composition: None,
+                composition: Rc::new(RefCell::new(None)),
                 session,
                 candidate_win: CandidateWindow::new(),
             }),
@@ -81,7 +85,7 @@ impl ITfTextInputProcessor_Impl for KeyMyTextService_Impl {
                 }
             }
         }
-        st.composition = None;
+        *st.composition.borrow_mut() = None;
         st.session.reset();
         st.candidate_win.hide();
         st.client_id = 0;
@@ -106,11 +110,26 @@ impl ITfKeyEventSink_Impl for KeyMyTextService_Impl {
         _lparam: LPARAM,
     ) -> Result<BOOL> {
         let vk = wparam.0 as u32;
-        let (label, mods) = translate_vk(vk);
+        if vk == VK_F12.0 as u32 {
+            return Ok(true.into());
+        }
         let st = self.state.borrow();
+        if st.session.config().english_passthrough {
+            return Ok(false.into());
+        }
+        let has_preedit = !st.session.current_preedit().is_empty();
+        if has_preedit
+            && (vk == VK_BACK.0 as u32
+                || vk == VK_RETURN.0 as u32
+                || vk == VK_ESCAPE.0 as u32
+                || vk == VK_TAB.0 as u32)
+        {
+            return Ok(true.into());
+        }
+        let (label, mods) = translate_vk(vk);
         let should_eat = !mods.ctrl
-            && !mods.alt
-            && ((vk == 0x08 && !st.session.current_preedit().is_empty()) || label.is_some());
+            && (!mods.alt || mods.alt_gr)
+            && ((vk == VK_BACK.0 as u32 && has_preedit) || label.is_some());
         Ok(should_eat.into())
     }
 
@@ -125,12 +144,50 @@ impl ITfKeyEventSink_Impl for KeyMyTextService_Impl {
         };
 
         let vk = wparam.0 as u32;
+        if vk == VK_F12.0 as u32 {
+            let mut st = self.state.borrow_mut();
+            let _ = st.session.commit();
+            st.session.toggle_english_passthrough();
+            st.candidate_win.hide();
+            return Ok(true.into());
+        }
+
         let (label, mods) = translate_vk(vk);
 
         let action = {
             let mut st = self.state.borrow_mut();
-            if vk == 0x08 {
+            if vk == VK_ESCAPE.0 as u32 {
+                if st.session.current_preedit().is_empty() {
+                    return Ok(false.into());
+                }
+                st.session.reset();
+                st.candidate_win.hide();
+                keymy_core::KeyAction {
+                    preedit: String::new(),
+                    commit: Some(String::new()),
+                    suggestions: Vec::new(),
+                    selected_index: 0,
+                    auxiliary: String::new(),
+                    consumed: true,
+                }
+            } else if vk == VK_TAB.0 as u32 {
+                st.session.move_selection(1)
+            } else if vk == VK_RETURN.0 as u32 {
+                let Some(committed) = st.session.commit() else {
+                    return Ok(false.into());
+                };
+                keymy_core::KeyAction {
+                    preedit: String::new(),
+                    commit: Some(committed),
+                    suggestions: Vec::new(),
+                    selected_index: 0,
+                    auxiliary: String::new(),
+                    consumed: true,
+                }
+            } else if vk == VK_BACK.0 as u32 {
                 st.session.backspace()
+            } else if vk == VK_SPACE.0 as u32 && !mods.ctrl && !mods.alt {
+                st.session.process_key(" ", mods)
             } else if let Some(ch) = label {
                 st.session.process_key(&ch, mods)
             } else {
@@ -142,33 +199,41 @@ impl ITfKeyEventSink_Impl for KeyMyTextService_Impl {
             return Ok(false.into());
         }
 
-        let client_id = self.state.borrow().client_id;
-        let session: ITfEditSession = KeyMyEditSession {
+        let (client_id, composition_cell, layout_badge) = {
+            let st = self.state.borrow();
+            (
+                st.client_id,
+                Rc::clone(&st.composition),
+                st.session.active_layout_id().to_string(),
+            )
+        };
+        let sink: ITfCompositionSink =
+            ComObjectInterface::<ITfCompositionSink>::as_interface_ref(self).to_owned();
+        let edit_session: ITfEditSession = KeyMyEditSession {
             context: context.clone(),
-            service: ComObjectInterface::<ITfTextInputProcessor>::as_interface_ref(self).to_owned(),
-            commit_text: action.commit,
+            sink,
+            composition: composition_cell,
+            commit_text: action.commit.clone(),
             preedit_text: action.preedit.clone(),
         }
         .into();
 
         unsafe {
-            let _ = context.RequestEditSession(
-                client_id,
-                &session,
-                TF_ES_ASYNCDONTCARE | TF_ES_READWRITE,
-            );
+            let _ =
+                context.RequestEditSession(client_id, &edit_session, TF_ES_SYNC | TF_ES_READWRITE);
         }
 
         let mut st = self.state.borrow_mut();
-        if action.suggestions.is_empty() {
+        if action.commit.is_some() || action.preedit.is_empty() {
             st.candidate_win.hide();
         } else {
-            let labels: Vec<String> = action
-                .suggestions
-                .iter()
-                .map(|s| s.word.clone())
-                .collect();
-            st.candidate_win.update_candidates(&labels);
+            let labels: Vec<String> = action.suggestions.iter().map(|s| s.word.clone()).collect();
+            st.candidate_win.update_preview(
+                &action.auxiliary,
+                &layout_badge,
+                &labels,
+                action.selected_index,
+            );
         }
 
         Ok(true.into())
@@ -204,7 +269,7 @@ impl ITfCompositionSink_Impl for KeyMyTextService_Impl {
         _pcomposition: Ref<'_, ITfComposition>,
     ) -> Result<()> {
         let mut st = self.state.borrow_mut();
-        st.composition = None;
+        *st.composition.borrow_mut() = None;
         st.session.reset();
         st.candidate_win.hide();
         Ok(())
@@ -214,28 +279,80 @@ impl ITfCompositionSink_Impl for KeyMyTextService_Impl {
 #[implement(ITfEditSession)]
 struct KeyMyEditSession {
     context: ITfContext,
-    service: ITfTextInputProcessor,
+    sink: ITfCompositionSink,
+    composition: Rc<RefCell<Option<ITfComposition>>>,
     commit_text: Option<String>,
     preedit_text: String,
 }
 
 impl ITfEditSession_Impl for KeyMyEditSession_Impl {
     fn DoEditSession(&self, ec: u32) -> Result<()> {
-        // Insert committed text or update inline TSF composition range using UTF-16.
-        let ctx_comp: ITfContextComposition = self.context.cast()?;
-        let _ = (&ctx_comp, &self.service, ec);
-        if let Some(commit) = &self.commit_text {
-            let utf16: Vec<u16> = commit.encode_utf16().collect();
-            let _ = utf16;
-            // Production TSF updates active ITfComposition::GetRange()->SetText(ec, 0, &utf16)
-            // and calls ITfComposition::EndComposition(ec) before clearing composition.
+        unsafe {
+            let existing = self.composition.borrow().clone();
+            if let Some(comp) = existing {
+                let range = comp.GetRange()?;
+                let text = self
+                    .commit_text
+                    .as_deref()
+                    .unwrap_or(self.preedit_text.as_str());
+                let utf16: Vec<u16> = text.encode_utf16().collect();
+                range.SetText(ec, 0, &utf16)?;
+                range.Collapse(ec, TF_ANCHOR_END)?;
+
+                let mut sel = [TF_SELECTION {
+                    range: ManuallyDrop::new(Some(range)),
+                    style: TF_SELECTIONSTYLE {
+                        ase: TF_AE_NONE,
+                        fInterimChar: false.into(),
+                    },
+                }];
+                let _ = self.context.SetSelection(ec, &sel);
+                ManuallyDrop::drop(&mut sel[0].range);
+
+                if self.commit_text.is_some() || self.preedit_text.is_empty() {
+                    let _ = comp.EndComposition(ec);
+                    *self.composition.borrow_mut() = None;
+                }
+            } else if let Some(commit) = &self.commit_text {
+                if !commit.is_empty() {
+                    let insert: ITfInsertAtSelection = self.context.cast()?;
+                    let utf16: Vec<u16> = commit.encode_utf16().collect();
+                    let range = insert.InsertTextAtSelection(
+                        ec,
+                        INSERT_TEXT_AT_SELECTION_FLAGS(0),
+                        &utf16,
+                    )?;
+                    range.Collapse(ec, TF_ANCHOR_END)?;
+                    let mut sel = [TF_SELECTION {
+                        range: ManuallyDrop::new(Some(range)),
+                        style: TF_SELECTIONSTYLE {
+                            ase: TF_AE_NONE,
+                            fInterimChar: false.into(),
+                        },
+                    }];
+                    let _ = self.context.SetSelection(ec, &sel);
+                    ManuallyDrop::drop(&mut sel[0].range);
+                }
+            } else if !self.preedit_text.is_empty() {
+                let insert: ITfInsertAtSelection = self.context.cast()?;
+                let range = insert.InsertTextAtSelection(ec, TF_IAS_QUERYONLY, &[])?;
+                let ctx_comp: ITfContextComposition = self.context.cast()?;
+                let comp = ctx_comp.StartComposition(ec, &range, &self.sink)?;
+                let utf16: Vec<u16> = self.preedit_text.encode_utf16().collect();
+                range.SetText(ec, 0, &utf16)?;
+                range.Collapse(ec, TF_ANCHOR_END)?;
+                let mut sel = [TF_SELECTION {
+                    range: ManuallyDrop::new(Some(range)),
+                    style: TF_SELECTIONSTYLE {
+                        ase: TF_AE_NONE,
+                        fInterimChar: false.into(),
+                    },
+                }];
+                let _ = self.context.SetSelection(ec, &sel);
+                ManuallyDrop::drop(&mut sel[0].range);
+                *self.composition.borrow_mut() = Some(comp);
+            }
         }
-        if !self.preedit_text.is_empty() {
-            let utf16: Vec<u16> = self.preedit_text.encode_utf16().collect();
-            let _ = utf16;
-            // Start or update ITfInsertAtSelection / ITfComposition range with UTF-16 slice.
-        }
-        let _ = std::mem::size_of::<ITfRange>();
         Ok(())
     }
 }
