@@ -1,6 +1,6 @@
 id = "bijoy-classic"
 name = "Bijoy Classic (Unicode)"
-author = "BanglaKey Contributors"
+author = "keyMy Contributors"
 version = "1.0.0"
 kind = "fixed"
 kar_reordering = "visual_before_consonant"

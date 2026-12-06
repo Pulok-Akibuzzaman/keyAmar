@@ -14,7 +14,7 @@
         android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 
         <service
-            android:name=".BanglaKeyService"
+            android:name=".KeyMyService"
             android:exported="true"
             android:label="@string/ime_service_name"
             android:permission="android.permission.BIND_INPUT_METHOD">

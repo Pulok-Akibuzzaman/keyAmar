@@ -17,8 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test -p banglakey-core
-      - run: cargo clippy -p banglakey-core --all-targets -- -D warnings
+      - run: cargo test -p keymy-core
+      - run: cargo clippy -p keymy-core --all-targets -- -D warnings
 
   privacy-audit:
     name: Zero-Network & Dependency Firewall Audit
@@ -41,7 +41,7 @@ jobs:
           fi
       - name: Verify core and non-IBus crates exclude tokio and network stacks
         run: |
-          for pkg in banglakey-core banglakey-android banglakey-web banglakey-linux-fcitx5; do
+          for pkg in keymy-core keymy-android keymy-web keymy-linux-fcitx5; do
             echo "=== Auditing dependency tree: $pkg ==="
             cargo tree -p "$pkg"
             if cargo tree -p "$pkg" | grep -E "tokio|reqwest|hyper|rustls|openssl"; then

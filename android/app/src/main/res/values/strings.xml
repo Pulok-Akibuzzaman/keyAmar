@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BanglaKey</string>
-    <string name="ime_service_name">BanglaKey (Offline Bangla)</string>
+    <string name="app_name">keyMy</string>
+    <string name="ime_service_name">keyMy (Offline Bangla)</string>
     <string name="subtype_bangla_bd">Bangla (Bangladesh — Offline)</string>
-    <string name="settings_title">BanglaKey Settings</string>
+    <string name="settings_title">keyMy Settings</string>
     <string name="space_label">বাংলা (Space)</string>
     <string name="privacy_banner">100% Offline. Zero INTERNET permission. Zero data collection.</string>
 </resources>

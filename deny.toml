@@ -1,4 +1,4 @@
-# cargo-deny configuration (v2) — BanglaKey / keyMy Privacy & Dependency Policy
+# cargo-deny configuration (v2) — keyMy / keyMy Privacy & Dependency Policy
 # Run with: cargo deny check
 # This policy is enforced on EVERY pull request in CI.
 version = 2

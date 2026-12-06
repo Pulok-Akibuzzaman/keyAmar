@@ -11,13 +11,13 @@
   -->
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:;" />
-  <title>BanglaKey — Offline Privacy Bangla Keyboard Widget</title>
-  <link rel="stylesheet" href="./banglakey-widget.css" />
+  <title>keyMy — Offline Privacy Bangla Keyboard Widget</title>
+  <link rel="stylesheet" href="./keymy-widget.css" />
 </head>
 <body class="bk-page">
   <main class="bk-demo-container">
     <header class="bk-demo-header">
-      <h1>BanglaKey (WebAssembly)</h1>
+      <h1>keyMy (WebAssembly)</h1>
       <span class="bk-privacy-badge">100% Offline • connect-src 'self' (No External Calls) • Zero Data Collection</span>
     </header>
 
@@ -33,23 +33,23 @@
     </section>
 
     <label for="bk-input">Single-line Input:</label>
-    <input id="bk-input" type="text" data-banglakey="true" placeholder="Type 'ami' -> আমি" />
+    <input id="bk-input" type="text" data-keymy="true" placeholder="Type 'ami' -> আমি" />
 
     <label for="bk-textarea">Multiline Editor:</label>
-    <textarea id="bk-textarea" rows="5" data-banglakey="true" placeholder="Type 'ami banglay gan gai'..."></textarea>
+    <textarea id="bk-textarea" rows="5" data-keymy="true" placeholder="Type 'ami banglay gan gai'..."></textarea>
   </main>
 
   <script type="module">
-    import { BanglaKey } from "./banglakey-widget.js";
+    import { KeyMy } from "./keymy-widget.js";
 
-    await BanglaKey.init("./pkg/banglakey_web.js");
-    BanglaKey.attachAll("[data-banglakey='true']");
+    await KeyMy.init("./pkg/keymy_web.js");
+    KeyMy.attachAll("[data-keymy='true']");
 
     document.getElementById("bk-layout-select").addEventListener("change", (e) => {
-      BanglaKey.switchLayout(e.target.value);
+      KeyMy.switchLayout(e.target.value);
     });
     document.getElementById("bk-theme-toggle").addEventListener("click", () => {
-      BanglaKey.toggleTheme();
+      KeyMy.toggleTheme();
     });
 
     if ("serviceWorker" in navigator) {

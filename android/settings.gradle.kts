@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "BanglaKey"
+rootProject.name = "keyMy"
 include(":app")

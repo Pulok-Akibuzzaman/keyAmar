@@ -17,12 +17,12 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
 
       - name: Build Windows TSF DLL & Portable EXE
-        run: cargo build --release -p banglakey-windows
+        run: cargo build --release -p keymy-windows
 
       - name: Privacy Binary Audit (Verify NO WinSock/WinHTTP/WinINet imports)
         shell: cmd
         run: |
-          dumpbin /IMPORTS target\release\banglakey_windows.dll | findstr /I "ws2_32 winhttp wininet" && exit /b 1 || echo "OK: zero network DLL imports"
+          dumpbin /IMPORTS target\release\keymy_windows.dll | findstr /I "ws2_32 winhttp wininet" && exit /b 1 || echo "OK: zero network DLL imports"
 
       - name: Build Portable USB Zip
         shell: pwsh
@@ -34,12 +34,12 @@ jobs:
           choco install nsis -y
           $makensis = (Get-Command makensis -ErrorAction SilentlyContinue)?.Source
           if (-not $makensis) { $makensis = "C:\Program Files (x86)\NSIS\makensis.exe" }
-          & $makensis installer/windows/banglakey.nsi
+          & $makensis installer/windows/keymy.nsi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: banglakey-windows-x64
+          name: keymy-windows-x64
           path: |
-            target/release/banglakey_windows.dll
-            dist/BanglaKey-Portable-*-x64.zip
-            installer/windows/BanglaKey-Setup-*.exe
+            target/release/keymy_windows.dll
+            dist/keyMy-Portable-*-x64.zip
+            installer/windows/keyMy-Setup-*.exe

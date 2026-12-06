@@ -1,15 +1,15 @@
-// BanglaKey Offline Service Worker
+// keyMy Offline Service Worker
 // Caches ONLY local same-origin widget assets and the WASM binary.
 // Zero third-party origins, zero background sync, zero analytics.
 
-const CACHE_NAME = "banglakey-offline-v1";
+const CACHE_NAME = "keymy-offline-v1";
 const LOCAL_ASSETS = [
   "./",
   "./index.html",
-  "./banglakey-widget.js",
-  "./banglakey-widget.css",
-  "./pkg/banglakey_web.js",
-  "./pkg/banglakey_web_bg.wasm"
+  "./keymy-widget.js",
+  "./keymy-widget.css",
+  "./pkg/keymy_web.js",
+  "./pkg/keymy_web_bg.wasm"
 ];
 
 self.addEventListener("install", (event) => {

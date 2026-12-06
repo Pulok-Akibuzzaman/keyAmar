@@ -1,0 +1,17 @@
+[Unit]
+Description=keyMy Offline IBus Engine Daemon
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/keymy-ibus --ibus
+Restart=on-failure
+RestartSec=2
+# Systemd sandboxing: enforce NO network namespace / AF_INET access at OS level!
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=graphical-session.target

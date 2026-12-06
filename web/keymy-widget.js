@@ -1,0 +1,262 @@
+/**
+ * keyMy Web Widget (100% Offline WASM + Virtual Keyboard)
+ * Zero runtime network calls — operates strictly offline in WebAssembly.
+ */
+
+let wasmInitFn = null;
+let engine = null;
+let activeInput = null;
+let preeditStart = null;
+let preeditLen = 0;
+let widgetRoot = null;
+let darkMode = false;
+const localClipboard = [];
+
+export const KeyMy = {
+  /**
+   * Loads the local WebAssembly binary and initializes the offline Rust engine.
+   * @param {string} wasmModulePath Relative/self-hosted path to wasm-pack JS glue
+   */
+  async init(wasmModulePath = "./pkg/keymy_web.js") {
+    if (engine) return engine;
+    const mod = await import(wasmModulePath);
+    wasmInitFn = mod.default;
+    await wasmInitFn();
+    engine = new mod.KeyMyWasm();
+    ensureFloatingKeyboard();
+    return engine;
+  },
+
+  processKey(key, shift = false, ctrl = false, alt = false) {
+    if (!engine) throw new Error("KeyMy.init() must be called first");
+    return engine.processKey(key, shift, ctrl, alt);
+  },
+
+  getSuggestions(partial = "") {
+    if (!engine) return [];
+    return engine.getSuggestions(partial);
+  },
+
+  switchLayout(layoutId) {
+    if (!engine) return;
+    engine.switchLayout(layoutId);
+    renderSuggestionBar([]);
+  },
+
+  reset() {
+    if (engine) engine.reset();
+    preeditStart = null;
+    preeditLen = 0;
+    renderSuggestionBar([]);
+  },
+
+  toggleTheme() {
+    darkMode = !darkMode;
+    document.body.classList.toggle("bk-dark", darkMode);
+    if (widgetRoot) widgetRoot.classList.toggle("bk-dark", darkMode);
+  },
+
+  attachAll(selector = "input[type='text'], textarea") {
+    document.querySelectorAll(selector).forEach((el) => this.attach(el));
+  },
+
+  attach(el) {
+    if (!el || el.dataset.keymyBound === "1") return;
+    el.dataset.keymyBound = "1";
+
+    el.addEventListener("focus", () => {
+      activeInput = el;
+      showKeyboard(true);
+    });
+
+    el.addEventListener("blur", () => {
+      if (engine) {
+        const flushed = engine.commit();
+        if (flushed) replacePreedit(el, flushed, true);
+      }
+      this.reset();
+    });
+
+    el.addEventListener("keydown", (ev) => {
+      if (!engine || ev.ctrlKey || ev.metaKey || (ev.altKey && !ev.getModifierState("AltGraph"))) {
+        return;
+      }
+
+      if (ev.key === "Backspace") {
+        const res = engine.backspace();
+        if (res.consumed) {
+          ev.preventDefault();
+          replacePreedit(el, res.preedit, false);
+          renderSuggestionBar(res.suggestions || []);
+        } else {
+          preeditStart = null;
+          preeditLen = 0;
+        }
+        return;
+      }
+
+      if (ev.key === "Enter" || ev.key === "Escape") {
+        if (ev.key === "Escape") {
+          engine.reset();
+          replacePreedit(el, "", true);
+        } else {
+          const flushed = engine.commit();
+          if (flushed) replacePreedit(el, flushed, true);
+        }
+        renderSuggestionBar([]);
+        return;
+      }
+
+      if (ev.key.length === 1) {
+        const res = engine.processKey(ev.key, ev.shiftKey, ev.ctrlKey, ev.altKey);
+        if (!res.consumed) return;
+        ev.preventDefault();
+        if (res.commit) {
+          replacePreedit(el, res.commit, true);
+          renderSuggestionBar([]);
+        } else {
+          replacePreedit(el, res.preedit, false);
+          renderSuggestionBar(res.suggestions || []);
+        }
+      }
+    });
+  },
+};
+
+function replacePreedit(el, text, finalize) {
+  const val = el.value;
+  if (preeditStart === null) {
+    preeditStart = el.selectionStart ?? val.length;
+    preeditLen = 0;
+  }
+  const before = val.slice(0, preeditStart);
+  const after = val.slice(preeditStart + preeditLen);
+  el.value = before + text + after;
+  const cursor = before.length + text.length;
+  el.setSelectionRange(cursor, cursor);
+
+  if (finalize) {
+    if (text.trim()) pushLocalClipboard(text.trim());
+    preeditStart = null;
+    preeditLen = 0;
+  } else {
+    preeditLen = text.length;
+  }
+}
+
+function pushLocalClipboard(item) {
+  const idx = localClipboard.indexOf(item);
+  if (idx !== -1) localClipboard.splice(idx, 1);
+  localClipboard.unshift(item);
+  if (localClipboard.length > 15) localClipboard.pop();
+}
+
+function ensureFloatingKeyboard() {
+  if (widgetRoot) return;
+  widgetRoot = document.createElement("aside");
+  widgetRoot.className = "bk-floating-kb bk-hidden";
+  widgetRoot.innerHTML = `
+    <div class="bk-kb-header">
+      <span>keyMy (Offline)</span>
+      <div class="bk-kb-tools">
+        <button type="button" data-bk-act="emoji">😊</button>
+        <button type="button" data-bk-act="clip">📋</button>
+        <button type="button" data-bk-act="close">✕</button>
+      </div>
+    </div>
+    <div class="bk-suggestion-bar" id="bk-suggestion-bar"></div>
+    <div class="bk-subpanel bk-hidden" id="bk-emoji-panel">
+      ${["।", "॥", "৳", "ং", "ঃ", "ঁ", "😊", "🇧🇩", "🙏", "👍"]
+        .map((g) => `<button type="button" class="bk-key bk-symbol">${g}</button>`)
+        .join("")}
+    </div>
+    <div class="bk-subpanel bk-hidden" id="bk-clip-panel"></div>
+    <div class="bk-rows">
+      ${[
+        ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+        ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+        ["z", "x", "c", "v", "b", "n", "m", "⌫"],
+        [" ", "৳", "।"],
+      ]
+        .map(
+          (row) =>
+            `<div class="bk-row">${row
+              .map(
+                (k) =>
+                  `<button type="button" class="bk-key ${k === " " ? "bk-space" : ""}" data-bk-key="${k}">${
+                    k === " " ? "বাংলা (Space)" : k
+                  }</button>`
+              )
+              .join("")}</div>`
+        )
+        .join("")}
+    </div>
+  `;
+
+  widgetRoot.addEventListener("mousedown", (e) => e.preventDefault());
+  widgetRoot.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const act = btn.dataset.bkAct;
+    if (act === "close") return showKeyboard(false);
+    if (act === "emoji") {
+      widgetRoot.querySelector("#bk-emoji-panel").classList.toggle("bk-hidden");
+      widgetRoot.querySelector("#bk-clip-panel").classList.add("bk-hidden");
+      return;
+    }
+    if (act === "clip") {
+      const cp = widgetRoot.querySelector("#bk-clip-panel");
+      cp.innerHTML = localClipboard.length
+        ? localClipboard.map((w) => `<button type="button" class="bk-key bk-symbol">${w}</button>`).join("")
+        : "<span class='bk-muted'>Local clipboard history empty</span>";
+      cp.classList.toggle("bk-hidden");
+      widgetRoot.querySelector("#bk-emoji-panel").classList.add("bk-hidden");
+      return;
+    }
+    if (btn.classList.contains("bk-symbol") && activeInput) {
+      replacePreedit(activeInput, btn.textContent, true);
+      return;
+    }
+    const key = btn.dataset.bkKey;
+    if (key && activeInput && engine) {
+      const res = key === "⌫" ? engine.backspace() : engine.processKey(key, false, false, false);
+      if (res.commit) {
+        replacePreedit(activeInput, res.commit, true);
+        renderSuggestionBar([]);
+      } else if (res.consumed) {
+        replacePreedit(activeInput, res.preedit, false);
+        renderSuggestionBar(res.suggestions || []);
+      }
+    }
+  });
+
+  document.body.appendChild(widgetRoot);
+}
+
+function showKeyboard(visible) {
+  if (!widgetRoot) return;
+  widgetRoot.classList.toggle("bk-hidden", !visible);
+}
+
+function renderSuggestionBar(words) {
+  const bar = widgetRoot?.querySelector("#bk-suggestion-bar");
+  if (!bar) return;
+  bar.innerHTML = "";
+  for (const word of words) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "bk-suggestion-chip";
+    b.textContent = word;
+    b.addEventListener("click", () => {
+      if (!activeInput || !engine) return;
+      const chosen = engine.selectSuggestion(word);
+      replacePreedit(activeInput, `${chosen} `, true);
+      renderSuggestionBar([]);
+    });
+    bar.appendChild(b);
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.KeyMy = keyMy;
+}

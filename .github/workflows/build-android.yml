@@ -41,7 +41,7 @@ jobs:
             -t x86_64 \
             -t x86 \
             -o android/app/src/main/jniLibs \
-            build --release -p banglakey-android
+            build --release -p keymy-android
 
       - name: Build Release APK (Unsigned for F-Droid Reproducibility)
         working-directory: android
@@ -60,5 +60,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: banglakey-android-apk
+          name: keymy-android-apk
           path: android/app/build/outputs/apk/release/*.apk

@@ -1,12 +1,12 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/banglakey-core",
-    "crates/banglakey-windows",
-    "crates/banglakey-linux-ibus",
-    "crates/banglakey-linux-fcitx5",
-    "crates/banglakey-android",
-    "crates/banglakey-web",
+    "crates/keymy-core",
+    "crates/keymy-windows",
+    "crates/keymy-linux-ibus",
+    "crates/keymy-linux-fcitx5",
+    "crates/keymy-android",
+    "crates/keymy-web",
 ]
 
 [workspace.package]
@@ -22,7 +22,7 @@ categories = ["text-processing", "localization", "os"]
 
 [workspace.dependencies]
 # Core shared engine (100% offline, zero network deps)
-banglakey-core = { path = "crates/banglakey-core" }
+keymy-core = { path = "crates/keymy-core" }
 unicode-normalization = "0.1.26"
 serde = { version = "1.0.229", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }

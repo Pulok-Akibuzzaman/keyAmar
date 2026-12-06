@@ -22,7 +22,7 @@ jobs:
       - name: Package source layouts & dictionary checksums
         run: |
           mkdir -p release-assets
-          tar -czf release-assets/banglakey-layouts-and-dict-${{ github.ref_name }}.tar.gz layouts/ dictionary/ PRIVACY.md
+          tar -czf release-assets/keymy-layouts-and-dict-${{ github.ref_name }}.tar.gz layouts/ dictionary/ PRIVACY.md
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:

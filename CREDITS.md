@@ -1,17 +1,17 @@
 # Credits & Acknowledgments
 
-BanglaKey (`keyMy`) stands on the shoulders of pioneers in open-source Bangla (Bengali) computing, keyboard layout standardization, and the Rust/Linux/Windows/Android/Web open-source ecosystems. We gratefully acknowledge every project, author, and specification whose ideas, formats, and open-source tools made BanglaKey possible.
+keyMy stands on the shoulders of pioneers in open-source Bangla (Bengali) computing, keyboard layout standardization, and the Rust/Linux/Windows/Android/Web open-source ecosystems. We gratefully acknowledge every project, author, and specification whose ideas, formats, and open-source tools made keyMy possible.
 
-> **Clean-Room & License Respect:** BanglaKey's Rust code in `crates/` was written from scratch under the dual `MIT OR Apache-2.0` license. No GPL/MPL source code was copied verbatim; instead, we gratefully drew architectural inspiration, grammar design ideas, and layout conventions from the projects credited below.
+> **Clean-Room & License Respect:** keyMy's Rust code in `crates/` was written from scratch under the dual `MIT OR Apache-2.0` license. No GPL/MPL source code was copied verbatim; instead, we gratefully drew architectural inspiration, grammar design ideas, and layout conventions from the projects credited below.
 
 ---
 
 ## 1. Open-Source Bangla Keyboard Projects & Pioneers
 
-| Project | Authors / Maintainers | License | How It Inspired BanglaKey |
+| Project | Authors / Maintainers | License | How It Inspired keyMy |
 | --- | --- | --- | --- |
 | [**Avro Keyboard**](https://github.com/mugli/Avro-Keyboard) | **Mehdi Hasan Khan (`mugli`)** & **OmicronLab** | MPL-2.0 | Pioneered Unicode-compliant Bangla typing on Windows, the Avro Phonetic transliteration paradigm, and open layout philosophy. |
-| [**jsAvroPhonetic**](https://github.com/torifat/jsAvroPhonetic) | **Rifat Nabi (`torifat`)** | MPL-1.1 | Designed the JSON grammar pattern/rule model (`vowel`, `consonant`, `punctuation`, `exact`, `prefix`/`suffix`) that inspired `banglakey-core::phonetic` and `layouts/avro-phonetic.json`. |
+| [**jsAvroPhonetic**](https://github.com/torifat/jsAvroPhonetic) | **Rifat Nabi (`torifat`)** | MPL-1.1 | Designed the JSON grammar pattern/rule model (`vowel`, `consonant`, `punctuation`, `exact`, `prefix`/`suffix`) that inspired `keymy-core::phonetic` and `layouts/avro-phonetic.json`. |
 | [**ibus-avro**](https://github.com/sarim/ibus-avro) | **Sarim Khan (`sarim`)** | MPL-2.0 | Pioneered bringing Avro Phonetic to GNU/Linux desktops via the IBus framework. |
 | [**OpenBangla Keyboard**](https://github.com/OpenBangla/OpenBangla-Keyboard) & [**rupantor-rs**](https://github.com/OpenBangla/rupantor-rs) | **Muhammad Mominul Huque (`mominul`)** & **OpenBangla Contributors** | GPL-3.0 / MPL-2.0 | Demonstrated clean Rust-based Avro Phonetic grammar parsing (`rupantor-rs`) and modern Linux IBus/Fcitx5 Bangla input architecture. |
 | [**Avro Keyboard Layouts**](https://github.com/BrownVinci/Avro-Keyboard-Layout) | **BrownVinci** & contributors | Open Community | Reference collection of community Bangla keyboard layouts used to cross-check fixed-layout key mappings. |

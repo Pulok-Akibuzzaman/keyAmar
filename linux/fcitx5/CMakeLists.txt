@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(fcitx5-banglakey VERSION 0.1.0 LANGUAGES CXX)
+project(fcitx5-keymy VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,35 +7,35 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Fcitx5Core REQUIRED)
 include(Fcitx5Utils)
 
-set(RUST_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../target/release/libbanglakey_fcitx5.a"
-    CACHE FILEPATH "Path to compiled libbanglakey_fcitx5.a")
+set(RUST_LIB "${CMAKE_CURRENT_SOURCE_DIR}/../../target/release/libkeymy_fcitx5.a"
+    CACHE FILEPATH "Path to compiled libkeymy_fcitx5.a")
 
-add_library(banglakey MODULE
-    ../../crates/banglakey-linux-fcitx5/cpp/fcitx5_shim.cpp
+add_library(keymy MODULE
+    ../../crates/keymy-linux-fcitx5/cpp/fcitx5_shim.cpp
 )
-target_include_directories(banglakey PRIVATE
-    ../../crates/banglakey-linux-fcitx5/cpp
+target_include_directories(keymy PRIVATE
+    ../../crates/keymy-linux-fcitx5/cpp
 )
-target_link_libraries(banglakey PRIVATE
+target_link_libraries(keymy PRIVATE
     Fcitx5::Core
     "${RUST_LIB}"
     pthread
     dl
     m
 )
-set_target_properties(banglakey PROPERTIES PREFIX "")
+set_target_properties(keymy PROPERTIES PREFIX "")
 
-install(TARGETS banglakey DESTINATION "${FCITX_INSTALL_ADDONDIR}")
+install(TARGETS keymy DESTINATION "${FCITX_INSTALL_ADDONDIR}")
 
 configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/banglakey.conf.in"
-    "${CMAKE_CURRENT_BINARY_DIR}/banglakey.conf"
+    "${CMAKE_CURRENT_SOURCE_DIR}/keymy.conf.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/keymy.conf"
     @ONLY
 )
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/banglakey.conf"
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/keymy.conf"
     DESTINATION "${FCITX_INSTALL_PKGDATADIR}/addon"
 )
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/banglakey-addon.conf"
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/keymy-addon.conf"
     DESTINATION "${FCITX_INSTALL_PKGDATADIR}/inputmethod"
-    RENAME "banglakey.conf"
+    RENAME "keymy.conf"
 )

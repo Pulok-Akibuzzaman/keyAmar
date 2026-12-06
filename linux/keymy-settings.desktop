@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=keyMy Settings
+Comment=Configure offline Bangla layouts (Avro Phonetic, Bijoy Classic, Probhat, National)
+Exec=keymy-ibus --version
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;Utility;
+Keywords=bangla;bengali;keyboard;ime;privacy;

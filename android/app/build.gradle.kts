@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "org.banglakey.ime"
+    namespace = "org.keymy.ime"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "org.banglakey.ime"
+        applicationId = "org.keymy.ime"
         minSdk = 21
         targetSdk = 35
         versionCode = 1

@@ -1,0 +1,27 @@
+app-id: org.keymy.KeyMy
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: keymy-ibus
+finish-args:
+  # Privacy-by-sandbox: NO --share=network permission in Flatpak manifest!
+  - --socket=wayland
+  - --socket=x11
+  - --talk-name=org.freedesktop.IBus
+modules:
+  - name: keymy
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/keymy/cargo
+    build-commands:
+      - cargo build --release --offline -p keymy-linux-ibus
+      - install -Dm755 target/release/keymy-ibus /app/bin/keymy-ibus
+      - install -Dm644 linux/ibus/keymy.xml /app/share/ibus/component/keymy.xml
+      - install -Dm644 PRIVACY.md /app/share/doc/keymy/PRIVACY.md
+    sources:
+      - type: dir
+        path: ../../..

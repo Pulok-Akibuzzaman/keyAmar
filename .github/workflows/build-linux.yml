@@ -23,8 +23,8 @@ jobs:
 
       - name: Build IBus & Fcitx5 Rust targets
         run: |
-          cargo build --release -p banglakey-linux-ibus
-          cargo build --release -p banglakey-linux-fcitx5
+          cargo build --release -p keymy-linux-ibus
+          cargo build --release -p keymy-linux-fcitx5
 
       - name: Build Fcitx5 C++ Addon Shim
         run: |
@@ -34,16 +34,16 @@ jobs:
       - name: Build .deb package via cargo-deb
         run: |
           mkdir -p dist
-          cargo deb -p banglakey-linux-ibus --no-build --output dist/
+          cargo deb -p keymy-linux-ibus --no-build --output dist/
 
       - name: Package AUR PKGBUILD & Flatpak manifest artifact
         run: |
           mkdir -p dist/packaging
           cp linux/packaging/aur/PKGBUILD dist/packaging/
-          cp linux/packaging/rpm/banglakey.spec dist/packaging/
-          cp linux/packaging/flatpak/org.banglakey.BanglaKey.yml dist/packaging/
+          cp linux/packaging/rpm/keymy.spec dist/packaging/
+          cp linux/packaging/flatpak/org.keymy.KeyMy.yml dist/packaging/
 
       - uses: actions/upload-artifact@v4
         with:
-          name: banglakey-linux-packages
+          name: keymy-linux-packages
           path: dist/

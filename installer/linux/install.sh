@@ -14,18 +14,18 @@ else
     APP_DIR="${HOME}/.local/share/applications"
 fi
 
-cargo build --release -p banglakey-linux-ibus
+cargo build --release -p keymy-linux-ibus
 
-install -Dm755 target/release/banglakey-ibus "${BIN_DIR}/banglakey-ibus"
+install -Dm755 target/release/keymy-ibus "${BIN_DIR}/keymy-ibus"
 mkdir -p "${COMP_DIR}" "${APP_DIR}"
-sed "s|/usr/libexec/banglakey-ibus|${BIN_DIR}/banglakey-ibus|g" \
-    linux/ibus/banglakey.xml > "${COMP_DIR}/banglakey.xml"
-install -Dm644 linux/banglakey-settings.desktop "${APP_DIR}/banglakey-settings.desktop"
+sed "s|/usr/libexec/keymy-ibus|${BIN_DIR}/keymy-ibus|g" \
+    linux/ibus/keymy.xml > "${COMP_DIR}/keymy.xml"
+install -Dm644 linux/keymy-settings.desktop "${APP_DIR}/keymy-settings.desktop"
 
 if [ "$MODE" = "user" ]; then
     mkdir -p "${HOME}/.config/systemd/user"
-    sed "s|/usr/libexec/banglakey-ibus|${BIN_DIR}/banglakey-ibus|g" \
-        linux/ibus/banglakey-ibus.service > "${HOME}/.config/systemd/user/banglakey-ibus.service"
+    sed "s|/usr/libexec/keymy-ibus|${BIN_DIR}/keymy-ibus|g" \
+        linux/ibus/keymy-ibus.service > "${HOME}/.config/systemd/user/keymy-ibus.service"
 fi
 
-echo "BanglaKey installed (${MODE} mode). Restart IBus via: ibus restart"
+echo "keyMy installed (${MODE} mode). Restart IBus via: ibus restart"

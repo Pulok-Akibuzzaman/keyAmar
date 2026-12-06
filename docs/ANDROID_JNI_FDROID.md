@@ -2,7 +2,7 @@
 
 ## Native Compilation (`cargo-ndk`)
 
-Compile `banglakey-android` into `android/app/src/main/jniLibs/<ABI>/libbanglakey_android.so` for all four ABIs:
+Compile `keymy-android` into `android/app/src/main/jniLibs/<ABI>/libkeymy_android.so` for all four ABIs:
 
 ```bash
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
@@ -13,13 +13,13 @@ cargo ndk \
   -t x86_64 \
   -t x86 \
   -o android/app/src/main/jniLibs \
-  build --release -p banglakey-android
+  build --release -p keymy-android
 ```
 
 ## JNI Safety (`jni` 0.22)
 
 - Uses `EnvUnowned::with_env(...).resolve::<ThrowRuntimeExAndDefault>()` so Rust errors/panics safely convert into Java exceptions rather than aborting the IME process.
-- Shared state lives inside `OnceLock<Mutex<BanglaKeySession>>`.
+- Shared state lives inside `OnceLock<Mutex<KeyMySession>>`.
 
 ## Privacy & F-Droid Requirements
 

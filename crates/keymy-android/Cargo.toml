@@ -1,0 +1,19 @@
+[package]
+name = "keymy-android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Android JNI bridge wrapping keymy-core for InputMethodService. Zero INTERNET permission, F-Droid compatible."
+
+[lib]
+name = "keymy_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+keymy-core.workspace = true
+jni.workspace = true
+android_logger.workspace = true
+ndk.workspace = true
+log.workspace = true

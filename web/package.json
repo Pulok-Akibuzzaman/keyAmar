@@ -1,12 +1,12 @@
 {
-  "name": "@banglakey/widget",
+  "name": "@keymy/widget",
   "version": "0.1.0",
   "description": "100% offline, privacy-first Bangla (Bengali) WebAssembly keyboard widget. Zero tracking, zero runtime network calls.",
-  "main": "banglakey-widget.js",
-  "module": "banglakey-widget.js",
+  "main": "keymy-widget.js",
+  "module": "keymy-widget.js",
   "files": [
-    "banglakey-widget.js",
-    "banglakey-widget.css",
+    "keymy-widget.js",
+    "keymy-widget.css",
     "sw.js",
     "pkg/"
   ],

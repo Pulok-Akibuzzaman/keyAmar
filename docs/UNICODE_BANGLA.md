@@ -21,6 +21,6 @@
 
 ## Visual vs. Logical Vowel-Sign (Kar) Ordering
 
-In Bijoy Classic typing, pre-base vowel signs (`ি` `U+09BF`, `ে` `U+09C7`, `ৈ` `U+09C8`) are typed before the consonant, whereas Unicode requires **logical order** (`consonant + kar`). `banglakey_core::layout::LayoutEngine` buffers pre-base kars in `KarReordering::VisualBeforeConsonant` mode and emits `consonant + kar` once the consonant arrives.
+In Bijoy Classic typing, pre-base vowel signs (`ি` `U+09BF`, `ে` `U+09C7`, `ৈ` `U+09C8`) are typed before the consonant, whereas Unicode requires **logical order** (`consonant + kar`). `keymy_core::layout::LayoutEngine` buffers pre-base kars in `KarReordering::VisualBeforeConsonant` mode and emits `consonant + kar` once the consonant arrives.
 
 Two-part split kars (`ো` `U+09CB` = `ে + া`, `ৌ` `U+09CC` = `ে + ৗ`) are always normalized into NFC (`UnicodeUtils::normalize`).

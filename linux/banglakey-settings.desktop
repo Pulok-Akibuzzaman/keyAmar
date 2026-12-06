@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=BanglaKey Settings
-Comment=Configure offline Bangla layouts (Avro Phonetic, Bijoy Classic, Probhat, National)
-Exec=banglakey-ibus --version
-Icon=input-keyboard
-Terminal=false
-Categories=Settings;Utility;
-Keywords=bangla;bengali;keyboard;ime;privacy;

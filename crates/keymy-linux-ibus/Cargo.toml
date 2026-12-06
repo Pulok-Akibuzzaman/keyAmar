@@ -1,0 +1,32 @@
+[package]
+name = "keymy-linux-ibus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure-Rust Linux IBus input method engine using zbus over local Unix domain sockets. Zero network access."
+
+[[bin]]
+name = "keymy-ibus"
+path = "src/main.rs"
+
+[dependencies]
+keymy-core.workspace = true
+zbus.workspace = true
+tokio.workspace = true
+
+[package.metadata.deb]
+maintainer = "Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>"
+copyright = "2026, keyMy Contributors"
+license-file = ["LICENSE-MIT", "0"]
+depends = "$auto, ibus"
+section = "utils"
+priority = "optional"
+assets = [
+    ["target/release/keymy-ibus", "usr/libexec/keymy-ibus", "755"],
+    ["linux/ibus/keymy.xml", "usr/share/ibus/component/keymy.xml", "644"],
+    ["linux/keymy-settings.desktop", "usr/share/applications/keymy-settings.desktop", "644"],
+    ["PRIVACY.md", "usr/share/doc/keymy/PRIVACY.md", "644"],
+]
+

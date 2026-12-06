@@ -1,3 +1,3 @@
--keep class org.banglakey.ime.RustBridge {
+-keep class org.keymy.ime.RustBridge {
     native <methods>;
 }

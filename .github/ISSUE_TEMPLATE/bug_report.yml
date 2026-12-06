@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug in BanglaKey (typing rule, conjunct rendering, or platform wrapper)
+description: Report a bug in keyMy (typing rule, conjunct rendering, or platform wrapper)
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -8,7 +8,7 @@ body:
     attributes:
       label: Platform
       options:
-        - banglakey-core
+        - keymy-core
         - Windows IME (TSF / Portable)
         - Linux IBus
         - Linux Fcitx5

@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installs the BanglaKey IBus engine either system-wide (sudo) or user-local.
+# Installs the keyMy IBus engine either system-wide (sudo) or user-local.
 PREFIX="${PREFIX:-/usr}"
 LIBEXEC_DIR="${PREFIX}/libexec"
 COMPONENT_DIR="${PREFIX}/share/ibus/component"
 
-cargo build --release -p banglakey-linux-ibus
+cargo build --release -p keymy-linux-ibus
 
-install -Dm755 target/release/banglakey-ibus "${DESTDIR:-}${LIBEXEC_DIR}/banglakey-ibus"
-sed "s|/usr/libexec/banglakey-ibus|${LIBEXEC_DIR}/banglakey-ibus|g" \
-    linux/ibus/banglakey.xml > /tmp/banglakey.xml.tmp
-install -Dm644 /tmp/banglakey.xml.tmp "${DESTDIR:-}${COMPONENT_DIR}/banglakey.xml"
-rm -f /tmp/banglakey.xml.tmp
+install -Dm755 target/release/keymy-ibus "${DESTDIR:-}${LIBEXEC_DIR}/keymy-ibus"
+sed "s|/usr/libexec/keymy-ibus|${LIBEXEC_DIR}/keymy-ibus|g" \
+    linux/ibus/keymy.xml > /tmp/keymy.xml.tmp
+install -Dm644 /tmp/keymy.xml.tmp "${DESTDIR:-}${COMPONENT_DIR}/keymy.xml"
+rm -f /tmp/keymy.xml.tmp
 
 if command -v ibus >/dev/null 2>&1 && [ -z "${DESTDIR:-}" ]; then
     ibus write-cache || true
     ibus restart || true
 fi
 
-echo "BanglaKey IBus installed to ${LIBEXEC_DIR}/banglakey-ibus"
+echo "keyMy IBus installed to ${LIBEXEC_DIR}/keymy-ibus"

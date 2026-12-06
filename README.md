@@ -1,16 +1,16 @@
-# BanglaKey (`keyMy`)
+# keyMy
 
 [![Privacy: Zero Data Collection](https://img.shields.io/badge/Privacy-Zero%20Data%20Collection-2ea44f?style=for-the-badge)](PRIVACY.md)
 [![Offline: 100% Local](https://img.shields.io/badge/Network-100%25%20Offline-0969da?style=for-the-badge)](PRIVACY.md)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT%20%2F%20Apache--2.0-orange?style=for-the-badge)](LICENSE)
 
-**BanglaKey** is a free, open-source, privacy-first Bangla (Bengali) input method suite powered by a single shared **Rust** core (`banglakey-core`) running across:
+**keyMy** is a free, open-source, privacy-first Bangla (Bengali) input method suite powered by a single shared **Rust** core (`keymy-core`) running across:
 
-- **Windows IME** (`banglakey-windows`) — Text Services Framework (TSF) COM DLL + NSIS/WiX installer + USB-ready portable mode
-- **Linux IBus** (`banglakey-linux-ibus`) — Pure-Rust D-Bus engine via `zbus` over local Unix socket
-- **Linux Fcitx5** (`banglakey-linux-fcitx5`) — Panic-safe C ABI / C++ Fcitx5 addon shim
-- **Android APK** (`banglakey-android` + `android/`) — `cargo-ndk` JNI + Kotlin `InputMethodService` (F-Droid compatible, **zero `INTERNET` permission**)
-- **Web / Browser Widget** (`banglakey-web` + `web/`) — WebAssembly (`wasm-pack`) + self-hostable floating virtual keyboard + offline Service Worker + strict `connect-src 'self'` / `'none'` CSP
+- **Windows IME** (`keymy-windows`) — Text Services Framework (TSF) COM DLL + NSIS/WiX installer + USB-ready portable mode
+- **Linux IBus** (`keymy-linux-ibus`) — Pure-Rust D-Bus engine via `zbus` over local Unix socket
+- **Linux Fcitx5** (`keymy-linux-fcitx5`) — Panic-safe C ABI / C++ Fcitx5 addon shim
+- **Android APK** (`keymy-android` + `android/`) — `cargo-ndk` JNI + Kotlin `InputMethodService` (F-Droid compatible, **zero `INTERNET` permission**)
+- **Web / Browser Widget** (`keymy-web` + `web/`) — WebAssembly (`wasm-pack`) + self-hostable floating virtual keyboard + offline Service Worker + strict `connect-src 'self'` / `'none'` CSP
 
 ---
 
@@ -42,16 +42,16 @@
 ```mermaid
 flowchart TB
     subgraph Privacy["Privacy Enforcement Layer (Offline-Only / cargo-deny / No INTERNET)"]
-        Core["banglakey-core (Rust, #![deny(unsafe_code)])\nPhoneticEngine | LayoutEngine | SuggestionEngine | UnicodeUtils | PrivacyGuard"]
+        Core["keymy-core (Rust, #![deny(unsafe_code)])\nPhoneticEngine | LayoutEngine | SuggestionEngine | UnicodeUtils | PrivacyGuard"]
         Assets["Bundled Offline Assets\nlayouts/*.json,*.toml + dictionary/bangla_words.tsv"]
         Assets --> Core
     end
 
-    Core --> Win["banglakey-windows\nTSF ITfTextInputProcessor + Candidate UI"]
-    Core --> IBus["banglakey-linux-ibus\nPure-Rust D-Bus (zbus local socket)"]
-    Core --> Fcitx["banglakey-linux-fcitx5\nC++ Addon Shim + Rust FFI"]
-    Core --> Android["banglakey-android\ncargo-ndk JNI -> Kotlin InputMethodService"]
-    Core --> Web["banglakey-web\nwasm-pack -> JS/CSS Floating Keyboard"]
+    Core --> Win["keymy-windows\nTSF ITfTextInputProcessor + Candidate UI"]
+    Core --> IBus["keymy-linux-ibus\nPure-Rust D-Bus (zbus local socket)"]
+    Core --> Fcitx["keymy-linux-fcitx5\nC++ Addon Shim + Rust FFI"]
+    Core --> Android["keymy-android\ncargo-ndk JNI -> Kotlin InputMethodService"]
+    Core --> Web["keymy-web\nwasm-pack -> JS/CSS Floating Keyboard"]
 ```
 
 ---
@@ -60,20 +60,20 @@ flowchart TB
 
 ```bash
 # Test the shared Rust core & verify zero-network policy
-cargo test -p banglakey-core
+cargo test -p keymy-core
 cargo deny check
 
 # Build WebAssembly widget (zero external runtime dependencies)
-wasm-pack build crates/banglakey-web --target web --out-dir ../../web/pkg
+wasm-pack build crates/keymy-web --target web --out-dir ../../web/pkg
 
 # Build Linux IBus engine
-cargo build --release -p banglakey-linux-ibus
+cargo build --release -p keymy-linux-ibus
 
 # Build Windows TSF IME (on Windows)
-cargo build --release -p banglakey-windows
+cargo build --release -p keymy-windows
 
 # Build Android native .so libraries
-cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 -o android/app/src/main/jniLibs build --release -p banglakey-android
+cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -t x86 -o android/app/src/main/jniLibs build --release -p keymy-android
 ```
 
 ---

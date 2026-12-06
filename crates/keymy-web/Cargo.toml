@@ -1,0 +1,31 @@
+[package]
+name = "keymy-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "WebAssembly bindings for KeyMy browser keyboard widget. Zero fetch/XHR/WebSocket calls."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+keymy-core.workspace = true
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+serde.workspace = true
+serde-wasm-bindgen.workspace = true
+
+# Strictly non-network DOM/keyboard web-sys features only (never fetch/Request/WebSocket/XMLHttpRequest).
+[dependencies.web-sys]
+version = "0.3.107"
+features = [
+    "Document",
+    "Element",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlTextAreaElement",
+    "KeyboardEvent",
+    "Window",
+]

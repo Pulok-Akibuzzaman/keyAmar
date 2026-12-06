@@ -1,5 +1,5 @@
 # Maintainer: Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>
-pkgname=banglakey
+pkgname=keymy
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="100% offline, privacy-first Bangla keyboard suite for IBus and Fcitx5"
@@ -20,16 +20,16 @@ prepare() {
 build() {
   cd "keyMy-$pkgver"
   export CARGO_TARGET_DIR=target
-  cargo build --frozen --release -p banglakey-linux-ibus -p banglakey-linux-fcitx5
+  cargo build --frozen --release -p keymy-linux-ibus -p keymy-linux-fcitx5
   cmake -S linux/fcitx5 -B build-fcitx5 -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build build-fcitx5
 }
 
 package() {
   cd "keyMy-$pkgver"
-  install -Dm755 target/release/banglakey-ibus "$pkgdir/usr/libexec/banglakey-ibus"
-  install -Dm644 linux/ibus/banglakey.xml "$pkgdir/usr/share/ibus/component/banglakey.xml"
-  install -Dm644 linux/banglakey-settings.desktop "$pkgdir/usr/share/applications/banglakey-settings.desktop"
+  install -Dm755 target/release/keymy-ibus "$pkgdir/usr/libexec/keymy-ibus"
+  install -Dm644 linux/ibus/keymy.xml "$pkgdir/usr/share/ibus/component/keymy.xml"
+  install -Dm644 linux/keymy-settings.desktop "$pkgdir/usr/share/applications/keymy-settings.desktop"
   install -Dm644 PRIVACY.md "$pkgdir/usr/share/doc/$pkgname/PRIVACY.md"
   install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
   install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"

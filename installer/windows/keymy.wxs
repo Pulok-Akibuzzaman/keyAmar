@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="keyMy (Offline Bangla IME)"
+    Manufacturer="keyMy Contributors"
+    Version="0.1.0"
+    UpgradeCode="9B7E21D0-44A2-4B9C-89D1-7D0B1A4E1099">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of keyMy is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="keyMy">
+        <Component Id="MainFiles" Guid="9B7E21D0-44A2-4B9C-89D1-7D0B1A4E1010">
+          <File Id="TsfDll" Source="..\..\target\release\keymy_windows.dll" KeyPath="yes" />
+          <File Id="PortableExe" Source="..\..\target\release\keymy-portable.exe" />
+          <File Id="PrivacyDoc" Source="..\..\PRIVACY.md" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <CustomAction Id="RegisterTip" Directory="INSTALLFOLDER" ExeCommand='[System64Folder]regsvr32.exe /s "[INSTALLFOLDER]keymy_windows.dll"' Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="UnregisterTip" Directory="INSTALLFOLDER" ExeCommand='[System64Folder]regsvr32.exe /u /s "[INSTALLFOLDER]keymy_windows.dll"' Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="RegisterTip" After="InstallFiles" Condition="NOT Installed" />
+      <Custom Action="UnregisterTip" Before="RemoveFiles" Condition='REMOVE="ALL"' />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>
