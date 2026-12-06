@@ -2,10 +2,11 @@
 // Caches ONLY local same-origin widget assets and the WASM binary.
 // Zero third-party origins, zero background sync, zero analytics.
 
-const CACHE_NAME = "keymy-offline-v1";
+const CACHE_NAME = "keymy-offline-v2";
 const LOCAL_ASSETS = [
   "./",
   "./index.html",
+  "./app.js",
   "./keymy-widget.js",
   "./keymy-widget.css",
   "./pkg/keymy_web.js",
@@ -31,7 +32,13 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) {
-    return; // Never proxy or touch external origins.
+    return;
+  }
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
   }
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
