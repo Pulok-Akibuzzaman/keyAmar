@@ -3,7 +3,8 @@
 //! Executes 100% locally in the browser. Zero `fetch`, zero `XHR`, zero `WebSocket`.
 
 use keymy_core::{
-    bijoy_to_unicode, unicode_to_bijoy, KeyMySession, KeyModifiers, PrivacyGuard, SpellChecker,
+    bijoy_to_unicode, unicode_to_bijoy, KeyMySession, KeyModifiers, MacroEngine, PrivacyGuard,
+    SpellChecker,
 };
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -16,6 +17,14 @@ struct JsKeyAction {
     preedit: String,
     commit: String,
     suggestions: Vec<String>,
+    selected_index: usize,
+}
+
+#[derive(Serialize)]
+struct JsMacroEntry {
+    trigger: String,
+    expansion: String,
+    description: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -122,6 +131,117 @@ impl KeyMyWasm {
         self.session.select_suggestion(word)
     }
 
+    #[wasm_bindgen(js_name = moveSelection)]
+    pub fn move_selection(&mut self, delta: isize) -> JsValue {
+        let action = self.session.move_selection(delta);
+        Self::serialize_action(action)
+    }
+
+    #[wasm_bindgen(js_name = selectCandidateAt)]
+    pub fn select_candidate_at(&mut self, index: usize) -> JsValue {
+        match self.session.select_candidate_at(index) {
+            Some(action) => Self::serialize_action(action),
+            None => JsValue::NULL,
+        }
+    }
+
+    #[wasm_bindgen(js_name = smartBackspaceCommitted)]
+    pub fn smart_backspace_committed(text_before_cursor: &str) -> usize {
+        KeyMySession::smart_backspace_committed_utf16(text_before_cursor)
+    }
+
+    #[wasm_bindgen(js_name = predictNextWords)]
+    pub fn predict_next_words(&self, limit: usize) -> Vec<String> {
+        self.session
+            .predict_next_words(limit)
+            .into_iter()
+            .map(|s| s.word)
+            .collect()
+    }
+
+    #[wasm_bindgen(js_name = addMacro)]
+    pub fn add_macro(&mut self, trigger: &str, expansion: &str) -> Result<(), JsValue> {
+        self.session
+            .macro_engine_mut()
+            .add_macro(trigger, expansion, None)
+            .map_err(|err| JsValue::from_str(&err.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = removeMacro)]
+    pub fn remove_macro(&mut self, trigger: &str) -> bool {
+        self.session.macro_engine_mut().remove_macro(trigger)
+    }
+
+    #[wasm_bindgen(js_name = loadMacrosJson)]
+    pub fn load_macros_json(&mut self, json: &str) -> Result<(), JsValue> {
+        let loaded = MacroEngine::from_json(json)
+            .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        for m in loaded.list() {
+            self.session
+                .macro_engine_mut()
+                .add_macro(&m.trigger, &m.expansion, m.description.clone())
+                .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        }
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = loadMacrosToml)]
+    pub fn load_macros_toml(&mut self, toml_str: &str) -> Result<(), JsValue> {
+        let loaded = MacroEngine::from_toml(toml_str)
+            .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        for m in loaded.list() {
+            self.session
+                .macro_engine_mut()
+                .add_macro(&m.trigger, &m.expansion, m.description.clone())
+                .map_err(|err| JsValue::from_str(&err.to_string()))?;
+        }
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = listMacros)]
+    pub fn list_macros(&self) -> JsValue {
+        let list: Vec<JsMacroEntry> = self
+            .session
+            .macro_engine()
+            .list()
+            .into_iter()
+            .map(|m| JsMacroEntry {
+                trigger: m.trigger.clone(),
+                expansion: m.expansion.clone(),
+                description: m.description.clone(),
+            })
+            .collect();
+        serde_wasm_bindgen::to_value(&list).unwrap_or(JsValue::NULL)
+    }
+
+    #[wasm_bindgen(js_name = exportVocabJson)]
+    pub fn export_vocab_json(&self) -> Result<String, JsValue> {
+        self.session
+            .export_user_vocab_json()
+            .map_err(|err| JsValue::from_str(&err.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = importVocabJson)]
+    pub fn import_vocab_json(&mut self, json: &str) -> Result<(), JsValue> {
+        self.session
+            .import_user_vocab_json(json)
+            .map_err(|err| JsValue::from_str(&err.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = reloadLayoutToml)]
+    pub fn reload_layout_toml(&mut self, toml_str: &str) -> Result<String, JsValue> {
+        self.session
+            .reload_layout_toml(toml_str)
+            .map_err(|err| JsValue::from_str(&err.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = reloadLayoutJson)]
+    pub fn reload_layout_json(&mut self, json_str: &str) -> Result<String, JsValue> {
+        self.session
+            .reload_layout_json(json_str)
+            .map_err(|err| JsValue::from_str(&err.to_string()))
+    }
+
     #[wasm_bindgen(js_name = setBijoyAnsiMode)]
     pub fn set_bijoy_ansi_mode(&mut self, enabled: bool) {
         self.session.config_mut().bijoy_ansi_output = enabled;
@@ -209,6 +329,7 @@ impl KeyMyWasm {
             preedit: action.preedit,
             commit: action.commit.unwrap_or_default(),
             suggestions: action.suggestions.into_iter().map(|s| s.word).collect(),
+            selected_index: action.selected_index,
         };
         serde_wasm_bindgen::to_value(&payload).unwrap_or(JsValue::NULL)
     }

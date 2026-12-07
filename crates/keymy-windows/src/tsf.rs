@@ -9,8 +9,8 @@ use std::rc::Rc;
 use windows::core::{implement, ComObjectInterface, Interface, Ref, Result, BOOL, GUID};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyboardState, ToUnicode, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_F12, VK_MENU, VK_RETURN,
-    VK_SHIFT, VK_SPACE, VK_TAB,
+    GetKeyboardState, ToUnicode, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F12, VK_MENU,
+    VK_NEXT, VK_PRIOR, VK_RETURN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::TextServices::{
     ITfComposition, ITfCompositionSink, ITfCompositionSink_Impl, ITfContext, ITfContextComposition,
@@ -79,6 +79,7 @@ impl ITfTextInputProcessor_Impl for KeyMyTextService_Impl {
         let mut st = self.state.borrow_mut();
         st.thread_mgr = Some(tm.clone());
         st.client_id = tid;
+        hot_reload_windows_layouts(&mut st.session);
         Ok(())
     }
 
@@ -128,7 +129,11 @@ impl ITfKeyEventSink_Impl for KeyMyTextService_Impl {
             && (vk == VK_BACK.0 as u32
                 || vk == VK_RETURN.0 as u32
                 || vk == VK_ESCAPE.0 as u32
-                || vk == VK_TAB.0 as u32)
+                || vk == VK_TAB.0 as u32
+                || vk == VK_UP.0 as u32
+                || vk == VK_DOWN.0 as u32
+                || vk == VK_PRIOR.0 as u32
+                || vk == VK_NEXT.0 as u32)
         {
             return Ok(true.into());
         }
@@ -176,8 +181,14 @@ impl ITfKeyEventSink_Impl for KeyMyTextService_Impl {
                     auxiliary: String::new(),
                     consumed: true,
                 }
-            } else if vk == VK_TAB.0 as u32 {
+            } else if vk == VK_TAB.0 as u32 || vk == VK_DOWN.0 as u32 {
                 st.session.move_selection(1)
+            } else if vk == VK_UP.0 as u32 {
+                st.session.move_selection(-1)
+            } else if vk == VK_NEXT.0 as u32 {
+                st.session.move_selection(5)
+            } else if vk == VK_PRIOR.0 as u32 {
+                st.session.move_selection(-5)
             } else if vk == VK_RETURN.0 as u32 {
                 let Some(committed) = st.session.commit() else {
                     return Ok(false.into());
@@ -234,6 +245,8 @@ impl ITfKeyEventSink_Impl for KeyMyTextService_Impl {
             st.candidate_win.hide();
         } else {
             let labels: Vec<String> = action.suggestions.iter().map(|s| s.word.clone()).collect();
+            let page_size = st.session.config().suggestion_limit;
+            st.candidate_win.set_page_size(page_size);
             st.candidate_win.update_preview(
                 &action.auxiliary,
                 &layout_badge,
@@ -385,4 +398,30 @@ fn translate_vk(vk: u32) -> (Option<String>, KeyModifiers) {
         return (Some(s), mods);
     }
     (None, mods)
+}
+
+fn hot_reload_windows_layouts(session: &mut KeyMySession) {
+    let mut dirs = Vec::new();
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        if !appdata.trim().is_empty() {
+            dirs.push(std::path::PathBuf::from(appdata).join("keymy").join("layouts"));
+        }
+    }
+    dirs.push(std::path::PathBuf::from("layouts"));
+    for dir in dirs {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+                    if let Ok(raw) = std::fs::read_to_string(&path) {
+                        if ext.eq_ignore_ascii_case("toml") {
+                            let _ = session.reload_layout_toml(&raw);
+                        } else if ext.eq_ignore_ascii_case("json") {
+                            let _ = session.reload_layout_json(&raw);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

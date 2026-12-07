@@ -1,0 +1,15 @@
+[package]
+name = "keymy-apple"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Panic-safe C-ABI static/dynamic library crate for macOS (InputMethodKit) and iOS (UIInputViewController). Zero network access."
+
+[lib]
+name = "keymy_apple"
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+keymy-core.workspace = true

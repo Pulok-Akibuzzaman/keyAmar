@@ -16,6 +16,54 @@ let vkbShift = false;
 let vkbSymbols = false;
 const localClipboard = [];
 
+const IDB_DB_NAME = "keymy_offline_store";
+const IDB_STORE_NAME = "vocab";
+
+function openLocalVocabDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return resolve(null);
+    const req = indexedDB.open(IDB_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
+        db.createObjectStore(IDB_STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function loadVocabFromIndexedDb() {
+  try {
+    const db = await openLocalVocabDb();
+    if (!db) return null;
+    return await new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE_NAME, "readonly");
+      const getReq = tx.objectStore(IDB_STORE_NAME).get("user_vocab_v1");
+      getReq.onsuccess = () => resolve(getReq.result || null);
+      getReq.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function saveVocabToIndexedDb(json) {
+  try {
+    const db = await openLocalVocabDb();
+    if (!db) return;
+    await new Promise((resolve) => {
+      const tx = db.transaction(IDB_STORE_NAME, "readwrite");
+      tx.objectStore(IDB_STORE_NAME).put(json, "user_vocab_v1");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // Best-effort offline persistence
+  }
+}
+
 export const KeyMy = {
   /**
    * Loads the local WebAssembly binary and initializes the offline Rust engine.
@@ -27,6 +75,10 @@ export const KeyMy = {
     wasmInitFn = mod.default;
     await wasmInitFn();
     engine = new mod.KeyMyWasm();
+    const savedVocab = await loadVocabFromIndexedDb();
+    if (savedVocab && typeof engine.importVocabJson === "function") {
+      try { engine.importVocabJson(savedVocab); } catch {}
+    }
     ensureFloatingKeyboard();
     return engine;
   },
@@ -92,6 +144,44 @@ export const KeyMy = {
   getActiveLayoutMap() {
     if (!engine) return null;
     return engine.getActiveLayoutMap();
+  },
+
+  smartBackspaceCommitted(textBeforeCursor) {
+    if (!engine || typeof engine.smartBackspaceCommitted !== "function") return 1;
+    return engine.smartBackspaceCommitted(textBeforeCursor);
+  },
+
+  predictNextWords(limit = 5) {
+    if (!engine || typeof engine.predictNextWords !== "function") return [];
+    return engine.predictNextWords(limit);
+  },
+
+  addMacro(trigger, expansion) {
+    if (engine && typeof engine.addMacro === "function") {
+      engine.addMacro(trigger, expansion);
+    }
+  },
+
+  removeMacro(trigger) {
+    if (engine && typeof engine.removeMacro === "function") {
+      return engine.removeMacro(trigger);
+    }
+    return false;
+  },
+
+  listMacros() {
+    if (!engine || typeof engine.listMacros !== "function") return [];
+    return engine.listMacros();
+  },
+
+  reloadLayoutToml(tomlStr) {
+    if (!engine || typeof engine.reloadLayoutToml !== "function") return null;
+    return engine.reloadLayoutToml(tomlStr);
+  },
+
+  async saveLocalVocab() {
+    if (!engine || typeof engine.exportVocabJson !== "function") return;
+    await saveVocabToIndexedDb(engine.exportVocabJson());
   },
 
   insertText(text, fallbackEl = null) {
@@ -258,6 +348,16 @@ export const KeyMy = {
         } else {
           preeditStart = null;
           preeditLen = 0;
+          if (typeof engine.smartBackspaceCommitted === "function" && selStart > 0) {
+            const delLen = engine.smartBackspaceCommitted(el.value.slice(0, selStart));
+            if (delLen > 1) {
+              ev.preventDefault();
+              el.value = el.value.slice(0, selStart - delLen) + el.value.slice(selStart);
+              const nextPos = selStart - delLen;
+              el.setSelectionRange(nextPos, nextPos);
+              el.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+          }
         }
         return;
       }

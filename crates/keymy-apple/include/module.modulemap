@@ -1,0 +1,4 @@
+module KeyMyCore {
+    header "keymy_apple.h"
+    export *
+}
