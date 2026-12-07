@@ -7,8 +7,10 @@
 
 pub mod autocorrect;
 pub mod converter;
+pub mod editing;
 pub mod emoji;
 pub mod layout;
+pub mod macros;
 pub mod phonetic;
 #[allow(unexpected_cfgs)]
 pub mod privacy;
@@ -19,23 +21,31 @@ pub mod unicode;
 
 pub use autocorrect::{AutocorrectEngine, AutocorrectMatch};
 pub use converter::{bijoy_to_unicode, unicode_to_bijoy};
+pub use editing::{
+    decompose_conjunct_step, grapheme_clusters, grapheme_count, last_grapheme_cluster,
+    pop_grapheme_cluster, trailing_grapheme_byte_len, trailing_grapheme_utf16_len,
+    CompositionBuffer,
+};
 pub use emoji::{symbols_for_category, SymbolCategory, SymbolEntry, BUILTIN_SYMBOLS};
 pub use layout::{
     KarReordering, KeyModifiers, LayoutDefinition, LayoutEngine, LayoutKind, LayoutOutput,
 };
+pub use macros::{MacroEngine, MacroEntry};
 pub use phonetic::{MatchScope, MatchType, PhoneticEngine, PhoneticPattern, PhoneticRule};
 pub use privacy::{PrivacyAssertion, PrivacyGuard, PrivacyManifest};
 pub use spellcheck::{SpellCheckIssue, SpellChecker};
 pub use suffix::SuffixEngine;
 pub use suggestion::{
-    damerau_levenshtein, phonetic_skeleton, separate_padding, Suggestion, SuggestionEngine,
-    SuggestionSource,
+    damerau_levenshtein, fuzzy_phonetic_distance, is_bangla_confusion_pair, phonetic_skeleton,
+    separate_padding, BigramPredictor, GlideKeyPos, GlideTypingEngine, Suggestion,
+    SuggestionEngine, SuggestionSource, UserVocabularyTracker,
 };
 pub use unicode::UnicodeUtils;
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::{Arc, OnceLock};
 
 /// Errors returned by `keymy-core` initialization or layout loading.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,41 +142,132 @@ pub struct KeyAction {
     pub consumed: bool,
 }
 
-/// High-level stateful keyboard session used uniformly by Windows, Linux, Android, and Web.
+/// Shared offline candidate-popup theme tokens for Windows & Linux.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeTokens {
+    pub name: String,
+    pub background_hex: String,
+    pub header_bg_hex: String,
+    pub highlight_bg_hex: String,
+    pub foreground_hex: String,
+    pub muted_hex: String,
+    pub highlight_fg_hex: String,
+    pub border_hex: String,
+}
+
+impl Default for ThemeTokens {
+    fn default() -> Self {
+        Self::light()
+    }
+}
+
+impl ThemeTokens {
+    /// Default light theme tokens.
+    #[must_use]
+    pub fn light() -> Self {
+        Self {
+            name: "light".to_string(),
+            background_hex: "#FFFFFF".to_string(),
+            header_bg_hex: "#F5F2EE".to_string(),
+            highlight_bg_hex: "#0969DA".to_string(),
+            foreground_hex: "#241E17".to_string(),
+            muted_hex: "#695547".to_string(),
+            highlight_fg_hex: "#FFFFFF".to_string(),
+            border_hex: "#D0C7BE".to_string(),
+        }
+    }
+
+    /// Dark theme tokens.
+    #[must_use]
+    pub fn dark() -> Self {
+        Self {
+            name: "dark".to_string(),
+            background_hex: "#141E2B".to_string(),
+            header_bg_hex: "#1B293B".to_string(),
+            highlight_bg_hex: "#1E64C8".to_string(),
+            foreground_hex: "#F8FAF8".to_string(),
+            muted_hex: "#94A3B8".to_string(),
+            highlight_fg_hex: "#FFFFFF".to_string(),
+            border_hex: "#334155".to_string(),
+        }
+    }
+}
+
+#[cfg(feature = "bundled-assets")]
+struct SharedBundledAssets {
+    phonetic: Arc<PhoneticEngine>,
+    suggestions: Arc<SuggestionEngine>,
+    autocorrect: Arc<AutocorrectEngine>,
+    bigrams: Arc<BigramPredictor>,
+    suffixes: Arc<SuffixEngine>,
+}
+
+#[cfg(feature = "bundled-assets")]
+static SHARED_ASSETS: OnceLock<Result<SharedBundledAssets, CoreError>> = OnceLock::new();
+
+#[cfg(feature = "bundled-assets")]
+fn shared_bundled_assets() -> Result<&'static SharedBundledAssets, CoreError> {
+    SHARED_ASSETS
+        .get_or_init(|| {
+            Ok(SharedBundledAssets {
+                phonetic: Arc::new(PhoneticEngine::bundled()?),
+                suggestions: Arc::new(SuggestionEngine::bundled()?),
+                autocorrect: Arc::new(AutocorrectEngine::bundled()),
+                bigrams: Arc::new(BigramPredictor::new()),
+                suffixes: Arc::new(SuffixEngine::new()),
+            })
+        })
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+/// High-level stateful keyboard session used uniformly by Windows, Linux, Android, Apple, and Web.
 #[derive(Debug, Clone)]
 pub struct KeyMySession {
     mode: InputMode,
-    phonetic: PhoneticEngine,
+    phonetic: Arc<PhoneticEngine>,
     layouts: LayoutEngine,
-    suggestions: SuggestionEngine,
-    autocorrect: AutocorrectEngine,
-    suffixes: SuffixEngine,
+    suggestions: Arc<SuggestionEngine>,
+    autocorrect: Arc<AutocorrectEngine>,
+    macros: MacroEngine,
+    bigrams: Arc<BigramPredictor>,
+    user_vocab: UserVocabularyTracker,
+    suffixes: Arc<SuffixEngine>,
     config: SessionConfig,
     stats: SessionStats,
     roman_buffer: String,
+    composition: CompositionBuffer,
     active_candidates: Vec<Suggestion>,
     selected_index: usize,
     selections: BTreeMap<String, String>,
+    last_committed_word: Option<String>,
 }
 
 impl KeyMySession {
-    /// Initializes a session using the bundled offline layouts, Avro rules, and dictionary.
+    /// Initializes a session using the shared bundled offline layouts, Avro rules, and dictionary.
     #[cfg(feature = "bundled-assets")]
     pub fn new() -> Result<Self, CoreError> {
         let _token = PrivacyGuard::OFFLINE_TOKEN;
+        let assets = shared_bundled_assets()?;
         Ok(Self {
             mode: InputMode::AvroPhonetic,
-            phonetic: PhoneticEngine::bundled()?,
+            phonetic: Arc::clone(&assets.phonetic),
             layouts: LayoutEngine::bundled()?,
-            suggestions: SuggestionEngine::bundled()?,
-            autocorrect: AutocorrectEngine::bundled(),
-            suffixes: SuffixEngine::new(),
+            suggestions: Arc::clone(&assets.suggestions),
+            autocorrect: Arc::clone(&assets.autocorrect),
+            macros: MacroEngine::with_defaults(),
+            bigrams: Arc::clone(&assets.bigrams),
+            user_vocab: UserVocabularyTracker::new(),
+            suffixes: Arc::clone(&assets.suffixes),
             config: SessionConfig::default(),
             stats: SessionStats::default(),
             roman_buffer: String::new(),
+            composition: CompositionBuffer::new(),
             active_candidates: Vec::new(),
             selected_index: 0,
             selections: BTreeMap::new(),
+            last_committed_word: None,
         })
     }
 
@@ -256,7 +357,7 @@ impl KeyMySession {
 
     /// Exposes the underlying [`AutocorrectEngine`] for custom offline rules.
     pub fn autocorrect_engine_mut(&mut self) -> &mut AutocorrectEngine {
-        &mut self.autocorrect
+        Arc::make_mut(&mut self.autocorrect)
     }
 
     /// Exposes the underlying [`LayoutEngine`] immutably to inspect keymaps.
@@ -268,6 +369,66 @@ impl KeyMySession {
     /// Exposes the underlying [`LayoutEngine`] to register custom TOML/JSON layouts.
     pub fn layout_engine_mut(&mut self) -> &mut LayoutEngine {
         &mut self.layouts
+    }
+
+    /// Hot-reloads a custom TOML fixed layout definition and keeps active selection if matched.
+    pub fn reload_layout_toml(&mut self, toml_str: &str) -> Result<String, CoreError> {
+        self.layouts.register_toml(toml_str)
+    }
+
+    /// Hot-reloads a custom JSON fixed layout definition.
+    pub fn reload_layout_json(&mut self, json_str: &str) -> Result<String, CoreError> {
+        self.layouts.register_json(json_str)
+    }
+
+    /// Exposes the offline [`MacroEngine`] immutably.
+    #[must_use]
+    pub fn macro_engine(&self) -> &MacroEngine {
+        &self.macros
+    }
+
+    /// Exposes the offline [`MacroEngine`] mutably for adding/loading user snippets.
+    pub fn macro_engine_mut(&mut self) -> &mut MacroEngine {
+        &mut self.macros
+    }
+
+    /// Exposes the local [`UserVocabularyTracker`] immutably.
+    #[must_use]
+    pub fn user_vocab(&self) -> &UserVocabularyTracker {
+        &self.user_vocab
+    }
+
+    /// Exposes the local [`UserVocabularyTracker`] mutably.
+    pub fn user_vocab_mut(&mut self) -> &mut UserVocabularyTracker {
+        &mut self.user_vocab
+    }
+
+    /// Exposes the scalar-aware [`CompositionBuffer`].
+    #[must_use]
+    pub fn composition_buffer(&self) -> &CompositionBuffer {
+        &self.composition
+    }
+
+    /// Predicts up to `limit` next words following the most recently committed word.
+    #[must_use]
+    pub fn predict_next_words(&self, limit: usize) -> Vec<Suggestion> {
+        let Some(prev) = self.last_committed_word.as_deref() else {
+            return Vec::new();
+        };
+        self.bigrams
+            .predict_next(prev, Some(&self.user_vocab), limit)
+    }
+
+    /// Returns the UTF-8 byte length of the trailing grapheme cluster in `text_before_cursor`.
+    #[must_use]
+    pub fn smart_backspace_committed(text_before_cursor: &str) -> usize {
+        trailing_grapheme_byte_len(text_before_cursor)
+    }
+
+    /// Returns the UTF-16 code-unit length of the trailing grapheme cluster in `text_before_cursor`.
+    #[must_use]
+    pub fn smart_backspace_committed_utf16(text_before_cursor: &str) -> usize {
+        trailing_grapheme_utf16_len(text_before_cursor)
     }
 
     /// Exports learned `(roman -> bangla)` candidate selections as JSON for local disk persistence.
@@ -282,6 +443,16 @@ impl KeyMySession {
             .map_err(|err| CoreError::InvalidDictionary(format!("selection parse error: {err}")))?;
         self.selections.extend(parsed);
         Ok(())
+    }
+
+    /// Exports local unigram & bigram vocabulary frequencies as JSON for local persistence.
+    pub fn export_user_vocab_json(&self) -> Result<String, CoreError> {
+        self.user_vocab.export_json()
+    }
+
+    /// Imports previously saved local unigram & bigram vocabulary frequencies from JSON.
+    pub fn import_user_vocab_json(&mut self, json: &str) -> Result<(), CoreError> {
+        self.user_vocab.import_json(json)
     }
 
     /// Moves candidate highlight by `delta` (`+1` next, `-1` previous) with wrap-around
@@ -558,6 +729,7 @@ impl KeyMySession {
     /// Discards any pending preedit state.
     pub fn reset(&mut self) {
         self.roman_buffer.clear();
+        self.composition.clear();
         self.active_candidates.clear();
         self.selected_index = 0;
         self.layouts.reset();
@@ -573,7 +745,25 @@ impl KeyMySession {
         let mut candidates: Vec<Suggestion> = Vec::new();
         let mut exact_autocorrect = false;
 
-        if self.config.autocorrect_enabled {
+        // 0. Exact or prefix offline macro expansion (e.g., `;addr`, `;bd`).
+        if let Some(macro_entry) = self.macros.lookup(&raw) {
+            exact_autocorrect = true;
+            candidates.push(Suggestion {
+                word: macro_entry.expansion.clone(),
+                frequency: u32::MAX,
+                source: SuggestionSource::MacroExpansion,
+            });
+        } else if raw.starts_with(';') {
+            for macro_entry in self.macros.prefix_matches(&raw, 3) {
+                candidates.push(Suggestion {
+                    word: macro_entry.expansion.clone(),
+                    frequency: u32::MAX - 2,
+                    source: SuggestionSource::MacroExpansion,
+                });
+            }
+        }
+
+        if !exact_autocorrect && self.config.autocorrect_enabled {
             if let Some(ac) = self.autocorrect.lookup(&raw, middle) {
                 if ac.exact {
                     exact_autocorrect = true;
@@ -594,10 +784,11 @@ impl KeyMySession {
 
         if self.config.suggestions_enabled && !middle.is_empty() && !exact_autocorrect {
             let middle_bn = self.phonetic.convert(middle);
-            let raw_suggestions = self.suggestions.suggest(
+            let raw_suggestions = self.suggestions.suggest_with_user_vocab(
                 &middle_bn,
                 Some(middle),
                 Some(&self.phonetic),
+                Some(&self.user_vocab),
                 self.config.suggestion_limit.max(1),
             );
             for mut item in raw_suggestions {
@@ -652,6 +843,7 @@ impl KeyMySession {
         self.selected_index = selected_idx;
 
         let preedit = self.current_preedit();
+        self.composition.set_text(&preedit);
         let emitted_suggestions = if self.config.suggestions_enabled {
             candidates
         } else {
@@ -729,6 +921,15 @@ impl KeyMySession {
         let trimmed = committed.trim();
         if trimmed.is_empty() {
             return;
+        }
+        let clean_word = trimmed
+            .trim_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '।' | '॥'));
+        if !clean_word.is_empty() {
+            self.user_vocab.record_word(clean_word);
+            if let Some(prev) = self.last_committed_word.as_deref() {
+                self.user_vocab.record_bigram(prev, clean_word);
+            }
+            self.last_committed_word = Some(clean_word.to_string());
         }
         self.stats.words_committed += 1;
         self.stats.bangla_chars_committed += trimmed
@@ -1066,6 +1267,40 @@ mod tests {
         assert_eq!(
             session.process_key("j", KeyModifiers::default()).commit.as_deref(),
             Some("কি")
+        );
+    }
+
+    #[test]
+    fn macro_expansion_and_bigram_prediction_integrate_in_session() {
+        let mut session = KeyMySession::new().expect("session");
+        session
+            .macro_engine_mut()
+            .add_macro(";addr", "ঢাকা-১২১২, বাংলাদেশ", None)
+            .expect("macro");
+
+        for ch in ";addr".chars() {
+            let mut buf = [0u8; 4];
+            let s = ch.encode_utf8(&mut buf);
+            let _ = session.process_key(s, KeyModifiers::default());
+        }
+        assert_eq!(session.current_preedit(), "ঢাকা-১২১২, বাংলাদেশ");
+        let space = session.process_key(" ", KeyModifiers::default());
+        assert_eq!(space.commit.as_deref(), Some("ঢাকা-১২১২, বাংলাদেশ "));
+
+        // Next-word bigram prediction after typing "আমি"
+        session.reset();
+        for ch in ["a", "m", "i"] {
+            let _ = session.process_key(ch, KeyModifiers::default());
+        }
+        let committed = session.process_key(" ", KeyModifiers::default());
+        assert!(committed.commit.as_deref().is_some_and(|c| c.contains("আমি")));
+        let next = session.predict_next_words(5);
+        assert!(next.iter().any(|s| s.word == "ভালোবাসি"));
+
+        // Smart grapheme deletion on committed text
+        assert_eq!(
+            KeyMySession::smart_backspace_committed("আমার ক্ষ্মী"),
+            "ক্ষ্মী".len()
         );
     }
 }

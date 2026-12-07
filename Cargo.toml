@@ -6,6 +6,7 @@ members = [
     "crates/keymy-linux-ibus",
     "crates/keymy-linux-fcitx5",
     "crates/keymy-android",
+    "crates/keymy-apple",
     "crates/keymy-web",
 ]
 
@@ -54,7 +55,7 @@ opt-level = "s"
 lto = "thin"
 codegen-units = 1
 panic = "abort"
-strip = "debuginfo"
+strip = "symbols"
 
 [profile.dev]
 opt-level = 0
