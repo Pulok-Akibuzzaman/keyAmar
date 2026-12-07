@@ -1,37 +1,76 @@
 # Maintainer: Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>
-pkgname=keymy
+pkgbase=keymy
+pkgname=('keymy-ibus' 'fcitx5-keymy')
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="100% offline, privacy-first Bangla keyboard suite for IBus and Fcitx5"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Pulok-Akibuzzaman/keyAmar"
 license=('MIT' 'Apache-2.0')
-depends=('ibus')
-optdepends=('fcitx5: Fcitx5 input method addon support')
-makedepends=('cargo' 'cmake' 'fcitx5')
-source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+makedepends=('cargo' 'cmake' 'fcitx5' 'pkgconf')
+options=('!lto')
+source=("$pkgbase-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
+_src_dir() {
+  if [ -d "$srcdir/keyAmar-$pkgver" ]; then
+    echo "$srcdir/keyAmar-$pkgver"
+  else
+    echo "$srcdir/keyMy-$pkgver"
+  fi
+}
+
 prepare() {
-  cd "keyAmar-$pkgver"
+  cd "$(_src_dir)"
+  export RUSTUP_TOOLCHAIN=stable
   cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
 }
 
 build() {
-  cd "keyAmar-$pkgver"
+  cd "$(_src_dir)"
+  export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR=target
   cargo build --frozen --release -p keymy-linux-ibus -p keymy-linux-fcitx5
   cmake -S linux/fcitx5 -B build-fcitx5 -DCMAKE_INSTALL_PREFIX=/usr
   cmake --build build-fcitx5
 }
 
-package() {
-  cd "keyAmar-$pkgver"
-  install -Dm755 target/release/keymy-ibus "$pkgdir/usr/libexec/keymy-ibus"
-  install -Dm644 linux/ibus/keymy.xml "$pkgdir/usr/share/ibus/component/keymy.xml"
+package_keymy-ibus() {
+  pkgdesc="100% offline, privacy-first Bangla IBus engine (Avro, Bijoy, Unijoy, Probhat, National)"
+  depends=('ibus' 'glibc' 'gcc-libs' 'noto-fonts')
+
+  cd "$(_src_dir)"
+  install -Dm755 target/release/keymy-ibus "$pkgdir/usr/lib/keymy/keymy-ibus"
+  install -dm755 "$pkgdir/usr/bin"
+  ln -s /usr/lib/keymy/keymy-ibus "$pkgdir/usr/bin/keymy-ibus"
+
+  install -dm755 "$pkgdir/usr/share/ibus/component"
+  sed "s|/usr/libexec/keymy-ibus|/usr/lib/keymy/keymy-ibus|g" \
+    linux/ibus/keymy.xml > "$pkgdir/usr/share/ibus/component/keymy.xml"
+  chmod 644 "$pkgdir/usr/share/ibus/component/keymy.xml"
+
+  install -dm755 "$pkgdir/usr/lib/systemd/user"
+  sed "s|/usr/libexec/keymy-ibus|/usr/lib/keymy/keymy-ibus|g" \
+    linux/ibus/keymy-ibus.service > "$pkgdir/usr/lib/systemd/user/keymy-ibus.service"
+  chmod 644 "$pkgdir/usr/lib/systemd/user/keymy-ibus.service"
+
   install -Dm644 linux/keymy-settings.desktop "$pkgdir/usr/share/applications/keymy-settings.desktop"
+  install -Dm644 assets/keyamar-icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/keymy.png"
+  install -Dm644 assets/keyamar-icon-64.png "$pkgdir/usr/share/icons/hicolor/64x64/apps/keymy.png"
   install -Dm644 PRIVACY.md "$pkgdir/usr/share/doc/$pkgname/PRIVACY.md"
   install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
   install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
+}
+
+package_fcitx5-keymy() {
+  pkgdesc="100% offline, privacy-first Bangla Fcitx5 addon (Avro, Bijoy, Unijoy, Probhat, National)"
+  depends=('fcitx5' 'glibc' 'gcc-libs' 'noto-fonts')
+
+  cd "$(_src_dir)"
   DESTDIR="$pkgdir" cmake --install build-fcitx5
+  install -Dm644 assets/keyamar-icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/keymy.png"
+  install -Dm644 assets/keyamar-icon-64.png "$pkgdir/usr/share/icons/hicolor/64x64/apps/keymy.png"
+  install -Dm644 PRIVACY.md "$pkgdir/usr/share/doc/$pkgname/PRIVACY.md"
+  install -Dm644 LICENSE-MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE-MIT"
+  install -Dm644 LICENSE-APACHE "$pkgdir/usr/share/licenses/$pkgname/LICENSE-APACHE"
 }

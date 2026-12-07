@@ -1,0 +1,113 @@
+#!/bin/sh
+set -eu
+
+APPDIR="$(cd "$(dirname "$0")" && pwd)"
+EXEC_BIN="${APPIMAGE:-$APPDIR/AppRun}"
+KEYMY_BIN="$APPDIR/usr/bin/keymy-ibus"
+
+ensure_bangla_font() {
+    if command -v fc-list >/dev/null 2>&1; then
+        if [ -z "$(fc-list :lang=bn 2>/dev/null || true)" ]; then
+            BUNDLED_FONT="$APPDIR/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf"
+            if [ -f "$BUNDLED_FONT" ]; then
+                FONT_DEST="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/keymy"
+                mkdir -p "$FONT_DEST"
+                cp -f "$BUNDLED_FONT" "$FONT_DEST/NotoSansBengali-Regular.ttf"
+                if command -v fc-cache >/dev/null 2>&1; then
+                    fc-cache -f "$FONT_DEST" >/dev/null 2>&1 || true
+                fi
+                echo "Installed bundled Noto Sans Bengali Unicode font to $FONT_DEST"
+            fi
+        fi
+    fi
+}
+
+register_ibus_user() {
+    COMP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/ibus/component"
+    APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+    ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+    UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+
+    mkdir -p "$COMP_DIR" "$APP_DIR" "$UNIT_DIR" \
+        "$ICON_DIR/256x256/apps" "$ICON_DIR/64x64/apps"
+
+    sed "s|/usr/libexec/keymy-ibus|${EXEC_BIN}|g" \
+        "$APPDIR/usr/share/ibus/component/keymy.xml" > "$COMP_DIR/keymy.xml"
+    sed "s|/usr/libexec/keymy-ibus|${EXEC_BIN}|g" \
+        "$APPDIR/usr/lib/systemd/user/keymy-ibus.service" > "$UNIT_DIR/keymy-ibus.service"
+    sed "s|^Exec=keymy-ibus --setup|Exec=${EXEC_BIN} --setup|" \
+        "$APPDIR/usr/share/applications/keymy-settings.desktop" > "$APP_DIR/keymy-settings.desktop"
+
+    if [ -f "$APPDIR/usr/share/icons/hicolor/256x256/apps/keymy.png" ]; then
+        cp -f "$APPDIR/usr/share/icons/hicolor/256x256/apps/keymy.png" "$ICON_DIR/256x256/apps/keymy.png"
+    fi
+    if [ -f "$APPDIR/usr/share/icons/hicolor/64x64/apps/keymy.png" ]; then
+        cp -f "$APPDIR/usr/share/icons/hicolor/64x64/apps/keymy.png" "$ICON_DIR/64x64/apps/keymy.png"
+    fi
+
+    if command -v ibus >/dev/null 2>&1; then
+        ibus write-cache >/dev/null 2>&1 || true
+        ibus restart >/dev/null 2>&1 || true
+    fi
+    if command -v systemctl >/dev/null 2>&1; then
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+    fi
+
+    echo "Registered keyAmar IBus engine -> $EXEC_BIN"
+    echo "Activate with: ibus engine keymy-avro  (or choose Bengali -> keyAmar in system keyboard settings)"
+}
+
+uninstall_user() {
+    rm -f \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/ibus/component/keymy.xml" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/applications/keymy-settings.desktop" \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/keymy-ibus.service" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps/keymy.png" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/64x64/apps/keymy.png" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/keymy/NotoSansBengali-Regular.ttf"
+    if command -v ibus >/dev/null 2>&1; then
+        ibus write-cache >/dev/null 2>&1 || true
+        ibus restart >/dev/null 2>&1 || true
+    fi
+    echo "Removed user-local keyAmar AppImage registration."
+}
+
+case "${1:-}" in
+    --ibus)
+        exec "$KEYMY_BIN" --ibus
+        ;;
+    --install)
+        ensure_bangla_font
+        register_ibus_user
+        ;;
+    --uninstall)
+        uninstall_user
+        ;;
+    --setup|--check)
+        ensure_bangla_font
+        exec "$KEYMY_BIN" "$@"
+        ;;
+    --print-config|--set|--reset-config|--version)
+        exec "$KEYMY_BIN" "$@"
+        ;;
+    -h|--help)
+        echo "keyAmar Linux AppImage — 100% offline Unicode Bangla IBus engine"
+        echo ""
+        echo "Usage:"
+        echo "  (no args) / --install   Install Bengali Unicode font (if missing) & register IBus engine"
+        echo "  --uninstall             Remove user-local IBus registration"
+        echo "  --ibus                  Run as IBus component daemon (called by ibus-daemon)"
+        echo "  --setup                 Interactive terminal settings editor"
+        echo "  --check                 Verify IBus socket & Bengali Unicode fonts"
+        echo "  --print-config          Show XDG paths and active settings"
+        echo "  --set KEY=VALUE         Update a setting"
+        echo "  --version               Print version"
+        ;;
+    "")
+        ensure_bangla_font
+        register_ibus_user
+        ;;
+    *)
+        exec "$KEYMY_BIN" "$@"
+        ;;
+esac

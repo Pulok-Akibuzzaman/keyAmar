@@ -2,7 +2,7 @@
 //! `IBusLookupTable`, `IBusProperty`, `IBusPropList`) built on `zbus::zvariant`.
 
 use std::collections::HashMap;
-use zbus::zvariant::{OwnedValue, StructureBuilder, Value};
+use zbus::{OwnedVariant, Structure, Variant};
 
 /// IBus property types from `<ibusproperty.h>`.
 #[allow(dead_code)]
@@ -115,45 +115,45 @@ impl IBusPropertySpec {
     }
 }
 
-fn empty_attr_list_value() -> Value<'static> {
-    let attrs: Vec<Value<'static>> = Vec::new();
-    let empty_map: HashMap<String, Value<'static>> = HashMap::new();
-    let structure = StructureBuilder::new()
+fn empty_attr_list_value() -> Variant<'static> {
+    let attrs: Vec<Variant<'static>> = Vec::new();
+    let empty_map: HashMap<String, Variant<'static>> = HashMap::new();
+    let structure = Structure::builder()
         .add_field("IBusAttrList")
         .add_field(empty_map)
         .add_field(attrs)
         .build()
         .expect("valid IBusAttrList structure");
-    Value::from(structure)
+    Variant::from(structure)
 }
 
-fn ibus_text_value(text: &str) -> Value<'static> {
-    let empty_map: HashMap<String, Value<'static>> = HashMap::new();
-    let structure = StructureBuilder::new()
+fn ibus_text_value(text: &str) -> Variant<'static> {
+    let empty_map: HashMap<String, Variant<'static>> = HashMap::new();
+    let structure = Structure::builder()
         .add_field("IBusText")
         .add_field(empty_map)
         .add_field(text.to_owned())
         .add_field(empty_attr_list_value())
         .build()
         .expect("valid IBusText structure");
-    Value::from(structure)
+    Variant::from(structure)
 }
 
-fn ibus_prop_list_value(props: &[IBusPropertySpec]) -> Value<'static> {
-    let empty_map: HashMap<String, Value<'static>> = HashMap::new();
-    let prop_vals: Vec<Value<'static>> = props.iter().map(ibus_property_value).collect();
-    let structure = StructureBuilder::new()
+fn ibus_prop_list_value(props: &[IBusPropertySpec]) -> Variant<'static> {
+    let empty_map: HashMap<String, Variant<'static>> = HashMap::new();
+    let prop_vals: Vec<Variant<'static>> = props.iter().map(ibus_property_value).collect();
+    let structure = Structure::builder()
         .add_field("IBusPropList")
         .add_field(empty_map)
         .add_field(prop_vals)
         .build()
         .expect("valid IBusPropList structure");
-    Value::from(structure)
+    Variant::from(structure)
 }
 
-fn ibus_property_value(spec: &IBusPropertySpec) -> Value<'static> {
-    let empty_map: HashMap<String, Value<'static>> = HashMap::new();
-    let structure = StructureBuilder::new()
+fn ibus_property_value(spec: &IBusPropertySpec) -> Variant<'static> {
+    let empty_map: HashMap<String, Variant<'static>> = HashMap::new();
+    let structure = Structure::builder()
         .add_field("IBusProperty")
         .add_field(empty_map)
         .add_field(spec.key.clone())
@@ -168,11 +168,11 @@ fn ibus_property_value(spec: &IBusPropertySpec) -> Value<'static> {
         .add_field(ibus_text_value(&spec.symbol))
         .build()
         .expect("valid IBusProperty structure");
-    Value::from(structure)
+    Variant::from(structure)
 }
 
 /// Builds a serialized `IBusText` variant (`(sa{sv}sv)`) for `CommitText` / `UpdatePreeditText` / `UpdateAuxiliaryText`.
-pub fn ibus_text(text: &str) -> OwnedValue {
+pub fn ibus_text(text: &str) -> OwnedVariant {
     ibus_text_value(text)
         .try_to_owned()
         .expect("owned IBusText")
@@ -185,10 +185,10 @@ pub fn ibus_lookup_table(
     cursor_pos: u32,
     orientation: i32,
     show_labels: bool,
-) -> OwnedValue {
-    let empty_map: HashMap<String, Value<'static>> = HashMap::new();
-    let candidate_vals: Vec<Value<'static>> = candidates.iter().map(|w| ibus_text_value(w)).collect();
-    let labels: Vec<Value<'static>> = (1..=candidates.len())
+) -> OwnedVariant {
+    let empty_map: HashMap<String, Variant<'static>> = HashMap::new();
+    let candidate_vals: Vec<Variant<'static>> = candidates.iter().map(|w| ibus_text_value(w)).collect();
+    let labels: Vec<Variant<'static>> = (1..=candidates.len())
         .map(|idx| {
             if show_labels {
                 ibus_text_value(&format!("{idx}."))
@@ -198,7 +198,7 @@ pub fn ibus_lookup_table(
         })
         .collect();
 
-    let structure = StructureBuilder::new()
+    let structure = Structure::builder()
         .add_field("IBusLookupTable")
         .add_field(empty_map)
         .add_field(page_size)
@@ -211,13 +211,13 @@ pub fn ibus_lookup_table(
         .build()
         .expect("valid IBusLookupTable structure");
 
-    Value::from(structure)
+    Variant::from(structure)
         .try_to_owned()
         .expect("owned IBusLookupTable")
 }
 
 /// Builds a serialized `IBusPropList` variant for `RegisterProperties`.
-pub fn ibus_prop_list(props: &[IBusPropertySpec]) -> OwnedValue {
+pub fn ibus_prop_list(props: &[IBusPropertySpec]) -> OwnedVariant {
     ibus_prop_list_value(props)
         .try_to_owned()
         .expect("owned IBusPropList")

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -14,6 +15,7 @@ typedef struct KeyMyFfiResult {
     char *preedit_utf8;
     char *commit_utf8;
     char *suggestions_tsv_utf8;
+    size_t selected_index;
 } KeyMyFfiResult;
 
 KeyMyFcitxHandle *keymy_fcitx5_create(const char *layout_id_utf8);
@@ -27,7 +29,9 @@ KeyMyFfiResult keymy_fcitx5_process_key(
     bool alt,
     bool alt_gr
 );
+KeyMyFfiResult keymy_fcitx5_select_candidate(KeyMyFcitxHandle *handle, size_t index);
 KeyMyFfiResult keymy_fcitx5_commit(KeyMyFcitxHandle *handle);
+void keymy_fcitx5_reload_layouts(KeyMyFcitxHandle *handle);
 void keymy_fcitx5_reset(KeyMyFcitxHandle *handle);
 void keymy_fcitx5_free_result(KeyMyFfiResult result);
 

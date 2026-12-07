@@ -10,6 +10,7 @@
 #include <fcitx/instance.h>
 #include <fcitx/text.h>
 
+#include <cstddef>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -18,17 +19,37 @@ namespace keymy {
 
 class KeyMyCandidateWord final : public fcitx::CandidateWord {
 public:
-    KeyMyCandidateWord(fcitx::Text text, std::string word)
-        : CandidateWord(std::move(text)), word_(std::move(word)) {}
+    KeyMyCandidateWord(fcitx::Text text,
+                       std::string word,
+                       KeyMyFcitxHandle *handle,
+                       std::size_t index)
+        : CandidateWord(std::move(text)),
+          word_(std::move(word)),
+          handle_(handle),
+          index_(index) {}
 
     void select(fcitx::InputContext *ic) const override {
-        ic->commitString(word_);
+        if (handle_) {
+            const KeyMyFfiResult res = keymy_fcitx5_select_candidate(handle_, index_);
+            if (res.commit_utf8 && res.commit_utf8[0] != '\0') {
+                ic->commitString(res.commit_utf8);
+            } else {
+                ic->commitString(word_);
+                keymy_fcitx5_reset(handle_);
+            }
+            keymy_fcitx5_free_result(res);
+        } else {
+            ic->commitString(word_);
+        }
         ic->inputPanel().reset();
+        ic->updatePreedit();
         ic->updateUserInterface(fcitx::UserInterfaceComponent::InputPanel);
     }
 
 private:
     std::string word_;
+    KeyMyFcitxHandle *handle_;
+    std::size_t index_;
 };
 
 class KeyMyEngine final : public fcitx::InputMethodEngineV2 {
@@ -48,6 +69,7 @@ public:
                   fcitx::InputContextEvent &event) override {
         (void)event;
         if (handle_) {
+            keymy_fcitx5_reload_layouts(handle_);
             keymy_fcitx5_switch_layout(handle_, entry.uniqueName().c_str());
         }
     }
@@ -60,6 +82,11 @@ public:
         }
 
         const auto states = keyEvent.key().states();
+        // Always pass through Super/Meta desktop shortcuts.
+        if (states.test(fcitx::KeyState::Super) || states.test(fcitx::KeyState::Meta)) {
+            return;
+        }
+
         const KeyMyFfiResult res = keymy_fcitx5_process_key(
             handle_,
             static_cast<uint32_t>(keyEvent.key().sym()),
@@ -85,14 +112,22 @@ public:
 
         if (res.suggestions_tsv_utf8 && res.suggestions_tsv_utf8[0] != '\0') {
             auto candidateList = std::make_unique<fcitx::CommonCandidateList>();
+            candidateList->setPageSize(8);
             std::istringstream iss(res.suggestions_tsv_utf8);
             std::string word;
+            std::size_t idx = 0;
             while (std::getline(iss, word, '\t')) {
                 if (!word.empty()) {
                     candidateList->append(
-                        std::make_unique<KeyMyCandidateWord>(fcitx::Text(word), word)
+                        std::make_unique<KeyMyCandidateWord>(
+                            fcitx::Text(word), word, handle_, idx)
                     );
+                    ++idx;
                 }
+            }
+            if (idx > 0) {
+                const int clamped = static_cast<int>(res.selected_index < idx ? res.selected_index : 0);
+                candidateList->setGlobalCursorIndex(clamped);
             }
             panel.setCandidateList(std::move(candidateList));
         }

@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=keyAmar Settings
-Comment=Configure offline Bangla layouts (Avro Phonetic, Bijoy Classic, Probhat, National)
-Exec=keymy-ibus --version
-Icon=input-keyboard
-Terminal=false
+Comment=Configure offline Bangla layouts (Avro Phonetic, Bijoy Classic, Unijoy, Probhat, National)
+Exec=keymy-ibus --setup
+Icon=keymy
+Terminal=true
 Categories=Settings;Utility;
 Keywords=bangla;bengali;keyboard;ime;privacy;

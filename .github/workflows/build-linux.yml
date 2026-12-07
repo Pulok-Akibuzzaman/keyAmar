@@ -18,7 +18,7 @@ jobs:
       - name: Install Linux IME & packaging toolchains
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake g++ libfcitx5core-dev libfcitx5utils-dev libfcitx5config-dev pkg-config
+          sudo apt-get install -y cmake g++ libfcitx5core-dev libfcitx5utils-dev libfcitx5config-dev pkg-config dpkg-dev fonts-noto-core desktop-file-utils
 
       - name: Build IBus & Fcitx5 Rust targets
         run: |
@@ -30,25 +30,35 @@ jobs:
           cmake -S linux/fcitx5 -B build/fcitx5 -DCMAKE_INSTALL_PREFIX=/usr
           cmake --build build/fcitx5 -j"$(nproc)"
 
-      - name: Build .deb package via cargo-deb
+      - name: Build .deb packages (IBus + Fcitx5)
         run: |
           mkdir -p dist
           cargo deb -p keymy-linux-ibus --no-build --output dist/
+          bash linux/packaging/deb/build-deb.sh dist/
+
+      - name: Build Linux AppImage
+        run: |
+          curl -fsSL -o /tmp/appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x /tmp/appimagetool
+          APPIMAGETOOL=/tmp/appimagetool bash linux/packaging/appimage/build-appimage.sh dist/
 
       - name: Package portable Linux tarball & distro manifests
         run: |
-          mkdir -p dist/linux-bundle/bin dist/linux-bundle/lib dist/linux-bundle/fcitx5 dist/linux-bundle/ibus dist/packaging
+          mkdir -p dist/linux-bundle/bin dist/linux-bundle/fcitx5/addon dist/linux-bundle/fcitx5/inputmethod dist/linux-bundle/ibus dist/linux-bundle/icons dist/packaging
           cp target/release/keymy-ibus dist/linux-bundle/bin/
-          cp target/release/libkeymy_fcitx5.so dist/linux-bundle/lib/
           cp build/fcitx5/keymy.so dist/linux-bundle/fcitx5/
-          cp linux/fcitx5/keymy-addon.conf linux/fcitx5/install-fcitx5.sh dist/linux-bundle/fcitx5/
+          cp build/fcitx5/keymy.conf dist/linux-bundle/fcitx5/addon/keymy.conf
+          cp linux/fcitx5/inputmethod/*.conf dist/linux-bundle/fcitx5/inputmethod/
           cp linux/ibus/keymy.xml linux/ibus/keymy-ibus.service linux/ibus/install-ibus.sh dist/linux-bundle/ibus/
+          cp assets/keyamar-icon.png assets/keyamar-icon-64.png dist/linux-bundle/icons/
           cp linux/keymy-settings.desktop PRIVACY.md LICENSE-MIT LICENSE-APACHE dist/linux-bundle/
+          install -m755 linux/install-bundle.sh dist/linux-bundle/install.sh
           tar -czf dist/keymy-linux-x86_64.tar.gz -C dist/linux-bundle .
           rm -rf dist/linux-bundle
           cp linux/packaging/aur/PKGBUILD dist/packaging/
           cp linux/packaging/rpm/keymy.spec dist/packaging/
           cp linux/packaging/flatpak/org.keymy.KeyMy.yml dist/packaging/
+          cp linux/packaging/appimage/build-appimage.sh dist/packaging/
 
       - uses: actions/upload-artifact@v4
         with:

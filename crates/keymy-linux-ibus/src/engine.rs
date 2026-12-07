@@ -5,22 +5,28 @@
 //! numpad input, and panel properties) with `keymy-core` multi-layout support.
 
 use crate::config::{
-    load_selections_json, load_settings, save_selections_json, save_settings, IBusSettings,
+    custom_layouts_dir, load_macros_toml, load_selections_json, load_settings, load_vocab_json,
+    save_selections_json, save_settings, save_vocab_json, IBusSettings,
 };
 use crate::ibus_types::{ibus_lookup_table, ibus_prop_list, ibus_text, IBusPropertySpec};
-use keymy_core::{KeyAction, KeyMySession, KeyModifiers, SessionConfig};
-use zbus::{fdo, interface, object_server::SignalEmitter, zvariant::OwnedValue};
+use keymy_core::{KeyAction, KeyMySession, KeyModifiers, MacroEngine, SessionConfig, ThemeTokens};
+use std::path::Path;
+use zbus::{fdo, interface, object_server::SignalEmitter, OwnedVariant};
 
 // X11 / IBus modifier bitmasks (from <ibuskeysyms.h> / <ibustypes.h>).
 const IBUS_SHIFT_MASK: u32 = 1 << 0;
 const IBUS_CONTROL_MASK: u32 = 1 << 2;
 const IBUS_MOD1_MASK: u32 = 1 << 3;
 const IBUS_MOD5_MASK: u32 = 1 << 7; // AltGr
+const IBUS_SUPER_MASK: u32 = 1 << 26;
+const IBUS_HYPER_MASK: u32 = 1 << 27;
+const IBUS_META_MASK: u32 = 1 << 28;
 const IBUS_RELEASE_MASK: u32 = 1 << 30;
 
 // Common X11 keysyms.
 const XK_BACKSPACE: u32 = 0xFF08;
 const XK_TAB: u32 = 0xFF09;
+const XK_ISO_LEFT_TAB: u32 = 0xFE20;
 const XK_RETURN: u32 = 0xFF0D;
 const XK_ESCAPE: u32 = 0xFF1B;
 const XK_HOME: u32 = 0xFF50;
@@ -37,11 +43,18 @@ const XK_F9: u32 = 0xFFC6;
 const XK_SPACE: u32 = 0x0020;
 
 // Keypad keysyms.
+const XK_KP_SPACE: u32 = 0xFF80;
 const XK_KP_ENTER: u32 = 0xFF8D;
+const XK_KP_HOME: u32 = 0xFF95;
 const XK_KP_LEFT: u32 = 0xFF96;
 const XK_KP_UP: u32 = 0xFF97;
 const XK_KP_RIGHT: u32 = 0xFF98;
 const XK_KP_DOWN: u32 = 0xFF99;
+const XK_KP_PAGE_UP: u32 = 0xFF9A;
+const XK_KP_PAGE_DOWN: u32 = 0xFF9B;
+const XK_KP_END: u32 = 0xFF9C;
+const XK_KP_INSERT: u32 = 0xFF9E;
+const XK_KP_DELETE: u32 = 0xFF9F;
 const XK_KP_MULTIPLY: u32 = 0xFFAA;
 const XK_KP_ADD: u32 = 0xFFAB;
 const XK_KP_SUBTRACT: u32 = 0xFFAD;
@@ -77,6 +90,21 @@ impl KeyMyIBusEngine {
         if let Some(json) = load_selections_json() {
             let _ = session.import_selections_json(&json);
         }
+        if let Some(vocab_json) = load_vocab_json() {
+            let _ = session.import_user_vocab_json(&vocab_json);
+        }
+        if let Some(macros_toml) = load_macros_toml() {
+            if let Ok(loaded) = MacroEngine::from_toml(&macros_toml) {
+                for m in loaded.list() {
+                    let _ = session.macro_engine_mut().add_macro(
+                        &m.trigger,
+                        &m.expansion,
+                        m.description.clone(),
+                    );
+                }
+            }
+        }
+        hot_reload_custom_layouts(&mut session);
 
         Self {
             session,
@@ -186,6 +214,12 @@ impl KeyMyIBusEngine {
                 "Display suggestion popup vertically instead of horizontally",
                 self.settings.lookup_orientation == 1,
             ),
+            IBusPropertySpec::toggle(
+                "toggle.dark_theme",
+                "Dark Theme Tokens",
+                "Toggle dark/light theme tokens in local settings",
+                self.settings.theme.name == "dark",
+            ),
         ]
     }
 
@@ -215,11 +249,17 @@ impl KeyMyIBusEngine {
             .await;
 
         if self.settings.preview_enabled && !action.auxiliary.is_empty() {
-            let aux = if self.settings.ascii_digits {
+            let page_size = self.settings.lookup_page_size.max(1) as usize;
+            let total_pages = action.suggestions.len().max(1).div_ceil(page_size);
+            let current_page = (action.selected_index / page_size) + 1;
+            let mut aux = if self.settings.ascii_digits {
                 format!("{} [123]", action.auxiliary)
             } else {
                 action.auxiliary
             };
+            if total_pages > 1 {
+                aux.push_str(&format!(" ({current_page}/{total_pages})"));
+            }
             let _ = Self::update_auxiliary_text(emitter, ibus_text(&aux), true).await;
         } else {
             let _ = Self::hide_auxiliary_text(emitter).await;
@@ -250,7 +290,34 @@ impl KeyMyIBusEngine {
             if let Ok(json) = self.session.export_selections_json() {
                 save_selections_json(&json);
             }
+            if let Ok(vocab_json) = self.session.export_user_vocab_json() {
+                save_vocab_json(&vocab_json);
+            }
             self.selections_dirty = false;
+        }
+    }
+}
+
+fn hot_reload_custom_layouts(session: &mut KeyMySession) {
+    let mut dirs = Vec::new();
+    if let Some(dir) = custom_layouts_dir() {
+        dirs.push(dir);
+    }
+    dirs.push(Path::new("layouts").to_path_buf());
+    for dir in dirs {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+                    if let Ok(raw) = std::fs::read_to_string(&path) {
+                        if ext.eq_ignore_ascii_case("toml") {
+                            let _ = session.reload_layout_toml(&raw);
+                        } else if ext.eq_ignore_ascii_case("json") {
+                            let _ = session.reload_layout_json(&raw);
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -265,7 +332,8 @@ fn apply_settings_to_session(session: &mut KeyMySession, settings: &IBusSettings
         ascii_digits: settings.ascii_digits,
         english_passthrough: prev.english_passthrough,
         enter_commits_without_newline: settings.enter_commits_without_newline,
-        bijoy_ansi_output: prev.bijoy_ansi_output,
+        // Linux desktops always render UTF-8 Unicode Bangla (never legacy Windows SutonnyMJ ANSI).
+        bijoy_ansi_output: false,
         suggestion_limit: settings.lookup_page_size as usize,
     });
 }
@@ -297,8 +365,9 @@ impl KeyMyIBusEngine {
         _keycode: u32,
         state: u32,
     ) -> fdo::Result<bool> {
-        // Ignore key-release events.
-        if (state & IBUS_RELEASE_MASK) != 0 {
+        // Ignore key-release events and desktop-environment Super/Hyper/Meta shortcuts.
+        if (state & (IBUS_RELEASE_MASK | IBUS_SUPER_MASK | IBUS_HYPER_MASK | IBUS_META_MASK)) != 0
+        {
             return Ok(false);
         }
 
@@ -348,9 +417,14 @@ impl KeyMyIBusEngine {
             return Ok(false);
         }
 
-        if keyval == XK_TAB {
+        if keyval == XK_TAB || keyval == XK_ISO_LEFT_TAB {
             if !self.active_candidates.is_empty() {
-                let action = self.session.move_selection(1);
+                let delta = if keyval == XK_ISO_LEFT_TAB || mods.shift {
+                    -1
+                } else {
+                    1
+                };
+                let action = self.session.move_selection(delta);
                 self.emit_action_ui(&emitter, action).await;
                 return Ok(true);
             }
@@ -388,9 +462,17 @@ impl KeyMyIBusEngine {
             return Ok(false);
         }
 
-        if keyval == XK_PAGE_UP || keyval == XK_PAGE_DOWN {
+        if matches!(
+            keyval,
+            XK_PAGE_UP | XK_KP_PAGE_UP | XK_PAGE_DOWN | XK_KP_PAGE_DOWN
+        ) {
             if self.active_candidates.len() > 1 {
-                let delta = if keyval == XK_PAGE_UP { -1 } else { 1 };
+                let step = self.settings.lookup_page_size.max(1) as isize;
+                let delta = if matches!(keyval, XK_PAGE_UP | XK_KP_PAGE_UP) {
+                    -step
+                } else {
+                    step
+                };
                 let action = self.session.move_selection(delta);
                 self.emit_action_ui(&emitter, action).await;
                 return Ok(true);
@@ -398,7 +480,26 @@ impl KeyMyIBusEngine {
             return Ok(false);
         }
 
-        if matches!(keyval, XK_HOME | XK_END | XK_INSERT | XK_DELETE) {
+        if matches!(
+            keyval,
+            XK_HOME
+                | XK_KP_HOME
+                | XK_END
+                | XK_KP_END
+                | XK_INSERT
+                | XK_KP_INSERT
+                | XK_DELETE
+                | XK_KP_DELETE
+        ) {
+            if let Some(committed) = self.session.commit() {
+                self.clear_composition_ui(&emitter).await;
+                self.selections_dirty = true;
+                let _ = Self::commit_text(&emitter, ibus_text(&committed)).await;
+            }
+            return Ok(false);
+        }
+
+        if keyval == XK_BACKSPACE && (mods.ctrl || mods.alt) {
             if let Some(committed) = self.session.commit() {
                 self.clear_composition_ui(&emitter).await;
                 self.selections_dirty = true;
@@ -409,7 +510,7 @@ impl KeyMyIBusEngine {
 
         let action = if keyval == XK_BACKSPACE {
             self.session.backspace()
-        } else if keyval == XK_SPACE {
+        } else if keyval == XK_SPACE || keyval == XK_KP_SPACE {
             self.session.process_key(" ", mods)
         } else if let Some(ch) = map_printable_or_keypad_keyval(keyval) {
             let mut label = [0u8; 4];
@@ -428,6 +529,7 @@ impl KeyMyIBusEngine {
     }
 
     async fn focus_in(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> fdo::Result<()> {
+        hot_reload_custom_layouts(&mut self.session);
         let props = ibus_prop_list(&self.build_properties());
         let _ = Self::register_properties(&emitter, props).await;
         Ok(())
@@ -559,6 +661,14 @@ impl KeyMyIBusEngine {
                     self.settings.lookup_orientation = i32::from(checked);
                     save_settings(&self.settings);
                 }
+                "toggle.dark_theme" => {
+                    self.settings.theme = if checked {
+                        ThemeTokens::dark()
+                    } else {
+                        ThemeTokens::light()
+                    };
+                    save_settings(&self.settings);
+                }
                 _ => {}
             }
         }
@@ -579,12 +689,12 @@ impl KeyMyIBusEngine {
     }
 
     #[zbus(signal)]
-    async fn commit_text(emitter: &SignalEmitter<'_>, text: OwnedValue) -> zbus::Result<()>;
+    async fn commit_text(emitter: &SignalEmitter<'_>, text: OwnedVariant) -> zbus::Result<()>;
 
     #[zbus(signal)]
     async fn update_preedit_text(
         emitter: &SignalEmitter<'_>,
-        text: OwnedValue,
+        text: OwnedVariant,
         cursor_pos: u32,
         visible: bool,
         mode: u32,
@@ -596,7 +706,7 @@ impl KeyMyIBusEngine {
     #[zbus(signal)]
     async fn update_auxiliary_text(
         emitter: &SignalEmitter<'_>,
-        text: OwnedValue,
+        text: OwnedVariant,
         visible: bool,
     ) -> zbus::Result<()>;
 
@@ -606,7 +716,7 @@ impl KeyMyIBusEngine {
     #[zbus(signal)]
     async fn update_lookup_table(
         emitter: &SignalEmitter<'_>,
-        lookup_table: OwnedValue,
+        lookup_table: OwnedVariant,
         visible: bool,
     ) -> zbus::Result<()>;
 
@@ -614,7 +724,10 @@ impl KeyMyIBusEngine {
     async fn hide_lookup_table(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 
     #[zbus(signal)]
-    async fn register_properties(emitter: &SignalEmitter<'_>, props: OwnedValue) -> zbus::Result<()>;
+    async fn register_properties(
+        emitter: &SignalEmitter<'_>,
+        props: OwnedVariant,
+    ) -> zbus::Result<()>;
 }
 
 #[cfg(test)]
@@ -638,5 +751,25 @@ mod tests {
 
         let table = ibus_lookup_table(&["আমি".into(), "আমার".into()], 8, 0, 0, true);
         assert!(!format!("{table:?}").is_empty());
+    }
+
+    #[test]
+    fn all_linux_ibus_engines_output_unicode_bangla() {
+        for (engine_name, key) in [
+            ("keymy-avro", "a"),
+            ("keymy-bijoy", "j"),
+            ("keymy-unijoy", "j"),
+            ("keymy-probhat", "k"),
+            ("keymy-national", "k"),
+        ] {
+            let mut engine = KeyMyIBusEngine::new(engine_name);
+            assert!(!engine.session.config().bijoy_ansi_output);
+            let action = engine.session.process_key(key, KeyModifiers::default());
+            let out = action.commit.unwrap_or(action.preedit);
+            assert!(
+                out.chars().any(keymy_core::UnicodeUtils::is_bangla_char),
+                "expected Unicode Bangla for {engine_name}, got {out:?}"
+            );
+        }
     }
 }

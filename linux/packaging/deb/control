@@ -1,11 +1,21 @@
-Package: keymy-ibus
-Version: 0.1.0
+Source: keymy
 Section: utils
 Priority: optional
-Architecture: amd64
-Depends: libc6, ibus
 Maintainer: Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>
 Homepage: https://github.com/Pulok-Akibuzzaman/keyAmar
+
+Package: keymy-ibus
+Architecture: any
+Depends: libc6, ibus
+Recommends: fonts-beng | fonts-lohit-beng | fonts-noto-core
 Description: 100% offline, privacy-first Bangla keyboard for Linux IBus
- keyAmar provides Avro Phonetic, Bijoy Classic, Probhat, and National (Jatiya)
- Bangla input methods powered by Rust with zero network access or telemetry.
+ keyAmar provides Avro Phonetic, Bijoy Classic, Unijoy, Probhat, and National
+ (Jatiya) Bangla input methods powered by Rust with zero network access or telemetry.
+
+Package: fcitx5-keymy
+Architecture: any
+Depends: libc6, libstdc++6, fcitx5
+Recommends: fonts-beng | fonts-lohit-beng | fonts-noto-core
+Description: 100% offline, privacy-first Bangla keyboard addon for Fcitx5
+ Native Fcitx5 addon for keyAmar providing Avro Phonetic, Bijoy Classic, Unijoy,
+ Probhat, and National (Jatiya) Bangla input methods with zero network access.

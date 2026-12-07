@@ -23,12 +23,17 @@ maintainer = "Pulok Akibuzzaman <2023-3-60-051@std.ewubd.edu>"
 copyright = "2026, keyAmar Contributors"
 license-file = ["../../LICENSE-MIT", "0"]
 depends = "$auto, ibus"
+recommends = "fonts-beng | fonts-lohit-beng | fonts-noto-core"
 section = "utils"
 priority = "optional"
+maintainer-scripts = "../../linux/packaging/deb/scripts"
 assets = [
     ["target/release/keymy-ibus", "usr/libexec/keymy-ibus", "755"],
     ["../../linux/ibus/keymy.xml", "usr/share/ibus/component/keymy.xml", "644"],
+    ["../../linux/ibus/keymy-ibus.service", "usr/lib/systemd/user/keymy-ibus.service", "644"],
     ["../../linux/keymy-settings.desktop", "usr/share/applications/keymy-settings.desktop", "644"],
+    ["../../assets/keyamar-icon.png", "usr/share/icons/hicolor/256x256/apps/keymy.png", "644"],
+    ["../../assets/keyamar-icon-64.png", "usr/share/icons/hicolor/64x64/apps/keymy.png", "644"],
     ["../../PRIVACY.md", "usr/share/doc/keymy/PRIVACY.md", "644"],
 ]
 

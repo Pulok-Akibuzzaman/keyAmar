@@ -2,7 +2,7 @@
 
 use crate::engine::KeyMyIBusEngine;
 use std::sync::atomic::{AtomicU64, Ordering};
-use zbus::{fdo, interface, zvariant::OwnedObjectPath, Connection};
+use zbus::{fdo, interface, Connection, OwnedObjectPath};
 
 pub struct KeyMyFactory {
     conn: Connection,

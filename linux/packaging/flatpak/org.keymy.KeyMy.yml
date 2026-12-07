@@ -20,7 +20,11 @@ modules:
     build-commands:
       - cargo build --release --offline -p keymy-linux-ibus
       - install -Dm755 target/release/keymy-ibus /app/bin/keymy-ibus
-      - install -Dm644 linux/ibus/keymy.xml /app/share/ibus/component/keymy.xml
+      - install -dm755 /app/share/ibus/component
+      - sed "s|/usr/libexec/keymy-ibus|/app/bin/keymy-ibus|g" linux/ibus/keymy.xml > /app/share/ibus/component/keymy.xml
+      - install -Dm644 linux/keymy-settings.desktop /app/share/applications/org.keymy.KeyMy.desktop
+      - install -Dm644 assets/keyamar-icon.png /app/share/icons/hicolor/256x256/apps/keymy.png
+      - install -Dm644 assets/keyamar-icon-64.png /app/share/icons/hicolor/64x64/apps/keymy.png
       - install -Dm644 PRIVACY.md /app/share/doc/keymy/PRIVACY.md
     sources:
       - type: dir
