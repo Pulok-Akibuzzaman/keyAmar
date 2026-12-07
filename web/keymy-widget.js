@@ -443,9 +443,13 @@ function replacePreedit(el, text, finalize) {
 
   if (finalize) {
     if (text.trim()) pushLocalClipboard(text.trim());
+    el.dataset.keymyPreedit = "0";
+    delete el.dataset.keymyPreeditStart;
     preeditStart = null;
     preeditLen = 0;
   } else {
+    el.dataset.keymyPreedit = "1";
+    el.dataset.keymyPreeditStart = String(preeditStart);
     preeditLen = text.length;
   }
   el.dispatchEvent(new Event("input", { bubbles: true }));

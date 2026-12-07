@@ -42,7 +42,7 @@
   --bk-soft: rgba(15, 23, 42, 0.032);
   --bk-glow-1: rgba(22, 163, 74, 0.11);
   --bk-glow-2: rgba(14, 165, 233, 0.09);
-  --bk-font-sans: "KeyAmar Bangla Sans", system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", sans-serif;
+  --bk-font-sans: "KeyAmar Bangla Sans", "Hind Siliguri", "Noto Sans Bengali", "Kalpurush", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bk-font-serif: "KeyAmar Bangla Serif", "KeyAmar Bangla Sans", Georgia, serif;
 }
 
@@ -601,9 +601,19 @@ html {
   border: 1px solid var(--bk-border);
   border-radius: 20px;
   padding: 1.4rem 1.5rem;
+  font-family: var(--bk-font-sans);
   font-size: 1.5rem;
   line-height: 2.2;
+  letter-spacing: 0;
+  font-variant-ligatures: normal;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   user-select: none;
+}
+
+.bk-arena-prompt span {
+  display: inline;
+  letter-spacing: 0;
+  font-kerning: normal;
 }
 
 .bk-char-ok {
@@ -622,6 +632,12 @@ html {
 .bk-char-cur {
   border-bottom: 3px solid var(--bk-accent);
   font-weight: 600;
+}
+
+.bk-char-partial {
+  color: var(--bk-accent);
+  background: var(--bk-soft);
+  border-radius: 3px;
 }
 
 .bk-arena-hint {

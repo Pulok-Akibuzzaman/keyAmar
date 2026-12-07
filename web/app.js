@@ -196,8 +196,8 @@ function updateWorkspaceStats() {
   const val = workspace.value;
   const trimmed = val.trim();
   const words = trimmed ? trimmed.split(/\s+/).length : 0;
-  const chars = [...val].length;
-  const banglaChars = [...val].filter((c) => {
+  const chars = segmentGraphemes(val).length;
+  const banglaChars = [...val.normalize("NFC")].filter((c) => {
     const cp = c.codePointAt(0) ?? 0;
     return cp >= 0x0980 && cp <= 0x09ff;
   }).length;
@@ -380,16 +380,72 @@ for (const [idx, item] of PROMPTS.entries()) {
 }
 statBest.textContent = `${personalBestWpm} WPM`;
 
+const bnGraphemeSegmenter =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter("bn", { granularity: "grapheme" })
+    : null;
+
+function segmentGraphemes(text) {
+  const normalized = String(text || "").normalize("NFC");
+  if (!normalized) return [];
+  if (bnGraphemeSegmenter) {
+    return Array.from(bnGraphemeSegmenter.segment(normalized), (s) => s.segment);
+  }
+  return [...normalized];
+}
+
+function isPartialGraphemeMatch(targetGrapheme, typedGrapheme, isTrailingGrapheme, inActivePreedit) {
+  if (!isTrailingGrapheme || !typedGrapheme || targetGrapheme === typedGrapheme) {
+    return false;
+  }
+  if (targetGrapheme.startsWith(typedGrapheme)) {
+    return true;
+  }
+  return Boolean(inActivePreedit);
+}
+
 function renderPromptOverlay(typed) {
-  const targetChars = [...PROMPTS[currentPromptIdx].text];
-  const typedChars = [...typed];
+  const targetGraphemes = segmentGraphemes(PROMPTS[currentPromptIdx].text);
+  const typedGraphemes = segmentGraphemes(typed);
+  const inActivePreedit =
+    arenaInput.dataset.keymyPreedit === "1" &&
+    segmentGraphemes(typed.slice(Number(arenaInput.dataset.keymyPreeditStart || "0"))).length <= 1;
+
+  let cursorIndex = typedGraphemes.length;
+  if (typedGraphemes.length > 0 && typedGraphemes.length <= targetGraphemes.length) {
+    const lastIdx = typedGraphemes.length - 1;
+    if (
+      isPartialGraphemeMatch(
+        targetGraphemes[lastIdx],
+        typedGraphemes[lastIdx],
+        true,
+        inActivePreedit
+      )
+    ) {
+      cursorIndex = lastIdx;
+    }
+  }
+
   promptBox.textContent = "";
-  for (let i = 0; i < targetChars.length; i++) {
+  for (let i = 0; i < targetGraphemes.length; i++) {
     const span = document.createElement("span");
-    span.textContent = targetChars[i];
-    if (i < typedChars.length) {
-      span.className = typedChars[i] === targetChars[i] ? "bk-char-ok" : "bk-char-err";
-    } else if (i === typedChars.length) {
+    span.textContent = targetGraphemes[i];
+    if (i < typedGraphemes.length) {
+      if (typedGraphemes[i] === targetGraphemes[i]) {
+        span.className = "bk-char-ok";
+      } else if (
+        isPartialGraphemeMatch(
+          targetGraphemes[i],
+          typedGraphemes[i],
+          i === typedGraphemes.length - 1,
+          inActivePreedit
+        )
+      ) {
+        span.className = "bk-char-cur bk-char-partial";
+      } else {
+        span.className = "bk-char-err";
+      }
+    } else if (i === cursorIndex) {
       span.className = "bk-char-cur";
     }
     promptBox.appendChild(span);
@@ -418,21 +474,36 @@ function updateMotivation(wpm, acc, finished) {
 }
 
 function computeAndRenderMetrics(finished = false) {
-  const targetChars = [...PROMPTS[currentPromptIdx].text];
-  const typedChars = [...arenaInput.value];
+  const targetGraphemes = segmentGraphemes(PROMPTS[currentPromptIdx].text);
+  const typedGraphemes = segmentGraphemes(arenaInput.value);
+  const inActivePreedit =
+    !finished &&
+    arenaInput.dataset.keymyPreedit === "1" &&
+    segmentGraphemes(arenaInput.value.slice(Number(arenaInput.dataset.keymyPreeditStart || "0"))).length <= 1;
 
   let correct = 0;
   let errors = 0;
-  for (let i = 0; i < typedChars.length; i++) {
-    if (i < targetChars.length && typedChars[i] === targetChars[i]) {
+  for (let i = 0; i < typedGraphemes.length; i++) {
+    if (i < targetGraphemes.length && typedGraphemes[i] === targetGraphemes[i]) {
       correct++;
+    } else if (
+      !finished &&
+      i < targetGraphemes.length &&
+      isPartialGraphemeMatch(
+        targetGraphemes[i],
+        typedGraphemes[i],
+        i === typedGraphemes.length - 1,
+        inActivePreedit
+      )
+    ) {
+      // Mid-grapheme composition in progress; do not count as an error prematurely.
     } else {
       errors++;
     }
   }
 
-  const totalTyped = typedChars.length;
-  const accuracy = totalTyped > 0 ? Math.round((correct * 100) / totalTyped) : 100;
+  const totalCompleted = correct + errors;
+  const accuracy = totalCompleted > 0 ? Math.round((correct * 100) / totalCompleted) : 100;
   const elapsedSec = arenaStartTime ? Math.max(0.5, (Date.now() - arenaStartTime) / 1000) : 0;
   const elapsedMin = elapsedSec / 60;
   const cpm = elapsedSec > 0 ? Math.round(correct / elapsedMin) : 0;
@@ -450,7 +521,7 @@ function computeAndRenderMetrics(finished = false) {
     statTime.textContent = `${Math.floor(elapsedSec)}s`;
   }
 
-  if (finished && wpm > personalBestWpm && totalTyped >= 10) {
+  if (finished && wpm > personalBestWpm && totalCompleted >= 10) {
     personalBestWpm = wpm;
     localStorage.setItem(BEST_STORAGE_KEY, String(personalBestWpm));
     statBest.textContent = `${personalBestWpm} WPM`;
@@ -481,6 +552,8 @@ function resetArena() {
   arenaFinished = false;
   arenaInput.readOnly = false;
   arenaInput.value = "";
+  delete arenaInput.dataset.keymyPreedit;
+  delete arenaInput.dataset.keymyPreeditStart;
   KeyMy.reset();
   hintBox.textContent = `Phonetic guide: ${PROMPTS[currentPromptIdx].hint}`;
   renderPromptOverlay("");
@@ -513,9 +586,9 @@ arenaInput.addEventListener("input", () => {
   renderPromptOverlay(arenaInput.value);
   computeAndRenderMetrics(false);
 
-  const targetLen = [...PROMPTS[currentPromptIdx].text].length;
-  const typedLen = [...arenaInput.value].length;
-  if (typedLen >= targetLen && arenaInput.value === PROMPTS[currentPromptIdx].text) {
+  const targetNorm = PROMPTS[currentPromptIdx].text.normalize("NFC");
+  const typedNorm = arenaInput.value.normalize("NFC");
+  if (typedNorm === targetNorm) {
     finishArena();
   }
 });
