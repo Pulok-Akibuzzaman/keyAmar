@@ -55,7 +55,7 @@ opt-level = "s"
 lto = "thin"
 codegen-units = 1
 panic = "abort"
-strip = "symbols"
+strip = "debuginfo"
 
 [profile.dev]
 opt-level = 0

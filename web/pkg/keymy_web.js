@@ -30,6 +30,27 @@ export class KeyMyWasm {
         }
     }
     /**
+     * @param {string} trigger
+     * @param {string} expansion
+     */
+    addMacro(trigger, expansion) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(trigger, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(expansion, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.keymywasm_addMacro(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
      * @returns {any}
      */
     backspace() {
@@ -85,6 +106,27 @@ export class KeyMyWasm {
         }
     }
     /**
+     * @returns {string}
+     */
+    exportVocabJson() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.keymywasm_exportVocabJson(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * @returns {any}
      */
     getActiveLayoutMap() {
@@ -110,6 +152,54 @@ export class KeyMyWasm {
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v2;
     }
+    /**
+     * @param {string} json
+     */
+    importVocabJson(json) {
+        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.keymywasm_importVocabJson(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @returns {any}
+     */
+    listMacros() {
+        const ret = wasm.keymywasm_listMacros(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @param {string} json
+     */
+    loadMacrosJson(json) {
+        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.keymywasm_loadMacrosJson(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {string} toml_str
+     */
+    loadMacrosToml(toml_str) {
+        const ptr0 = passStringToWasm0(toml_str, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.keymywasm_loadMacrosToml(this.__wbg_ptr, ptr0, len0);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * @param {number} delta
+     * @returns {any}
+     */
+    moveSelection(delta) {
+        const ret = wasm.keymywasm_moveSelection(this.__wbg_ptr, delta);
+        return ret;
+    }
     constructor() {
         const ret = wasm.keymywasm_new();
         if (ret[2]) {
@@ -118,6 +208,16 @@ export class KeyMyWasm {
         this.__wbg_ptr = ret[0];
         KeyMyWasmFinalization.register(this, this.__wbg_ptr, this);
         return this;
+    }
+    /**
+     * @param {number} limit
+     * @returns {string[]}
+     */
+    predictNextWords(limit) {
+        const ret = wasm.keymywasm_predictNextWords(this.__wbg_ptr, limit);
+        var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
     }
     /**
      * @returns {any}
@@ -142,8 +242,74 @@ export class KeyMyWasm {
         const ret = wasm.keymywasm_processKey(this.__wbg_ptr, ptr0, len0, val2, val3, val4);
         return ret;
     }
+    /**
+     * @param {string} json_str
+     * @returns {string}
+     */
+    reloadLayoutJson(json_str) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(json_str, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.keymywasm_reloadLayoutJson(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * @param {string} toml_str
+     * @returns {string}
+     */
+    reloadLayoutToml(toml_str) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(toml_str, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.keymywasm_reloadLayoutToml(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * @param {string} trigger
+     * @returns {boolean}
+     */
+    removeMacro(trigger) {
+        const ptr0 = passStringToWasm0(trigger, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.keymywasm_removeMacro(this.__wbg_ptr, ptr0, len0);
+        return ret !== 0;
+    }
     reset() {
         wasm.keymywasm_reset(this.__wbg_ptr);
+    }
+    /**
+     * @param {number} index
+     * @returns {any}
+     */
+    selectCandidateAt(index) {
+        const ret = wasm.keymywasm_selectCandidateAt(this.__wbg_ptr, index);
+        return ret;
     }
     /**
      * @param {string} word
@@ -186,6 +352,16 @@ export class KeyMyWasm {
      */
     setEnglishPassthrough(enabled) {
         wasm.keymywasm_setEnglishPassthrough(this.__wbg_ptr, enabled);
+    }
+    /**
+     * @param {string} text_before_cursor
+     * @returns {number}
+     */
+    static smartBackspaceCommitted(text_before_cursor) {
+        const ptr0 = passStringToWasm0(text_before_cursor, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.keymywasm_smartBackspaceCommitted(ptr0, len0);
+        return ret >>> 0;
     }
     /**
      * @param {string} text
