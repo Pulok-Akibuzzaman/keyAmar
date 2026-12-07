@@ -20,10 +20,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake g++ libfcitx5core-dev libfcitx5utils-dev libfcitx5config-dev pkg-config dpkg-dev fonts-noto-core desktop-file-utils
 
-      - name: Build IBus & Fcitx5 Rust targets
+      - name: Build IBus, Fcitx5 & Dynamic Island Rust targets
         run: |
           cargo build --release -p keymy-linux-ibus
           cargo build --release -p keymy-linux-fcitx5
+          cargo build --release -p keymy-linux-island
 
       - name: Build Fcitx5 C++ Addon Shim
         run: |
@@ -46,12 +47,13 @@ jobs:
         run: |
           mkdir -p dist/linux-bundle/bin dist/linux-bundle/fcitx5/addon dist/linux-bundle/fcitx5/inputmethod dist/linux-bundle/ibus dist/linux-bundle/icons dist/packaging
           cp target/release/keymy-ibus dist/linux-bundle/bin/
+          cp target/release/keymy-island dist/linux-bundle/bin/
           cp build/fcitx5/keymy.so dist/linux-bundle/fcitx5/
           cp build/fcitx5/keymy.conf dist/linux-bundle/fcitx5/addon/keymy.conf
           cp linux/fcitx5/inputmethod/*.conf dist/linux-bundle/fcitx5/inputmethod/
           cp linux/ibus/keymy.xml linux/ibus/keymy-ibus.service linux/ibus/install-ibus.sh dist/linux-bundle/ibus/
           cp assets/keyamar-icon.png assets/keyamar-icon-64.png dist/linux-bundle/icons/
-          cp linux/keymy-settings.desktop PRIVACY.md LICENSE-MIT LICENSE-APACHE dist/linux-bundle/
+          cp linux/keymy-settings.desktop linux/keymy-island.desktop PRIVACY.md LICENSE-MIT LICENSE-APACHE dist/linux-bundle/
           install -m755 linux/install-bundle.sh dist/linux-bundle/install.sh
           tar -czf dist/keymy-linux-x86_64.tar.gz -C dist/linux-bundle .
           rm -rf dist/linux-bundle

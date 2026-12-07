@@ -11,11 +11,47 @@
 #include <fcitx/text.h>
 
 #include <cstddef>
+#include <cstdlib>
+#include <fcntl.h>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
+#include <sys/wait.h>
+#include <unistd.h>
 
 namespace keymy {
+
+static void ensure_dynamic_island_running() {
+    static std::once_flag launched;
+    std::call_once(launched, []() {
+        const char *display = std::getenv("DISPLAY");
+        if (!display || display[0] == '\0') {
+            return;
+        }
+        pid_t pid = ::fork();
+        if (pid == 0) {
+            ::setsid();
+            pid_t grand = ::fork();
+            if (grand == 0) {
+                int devnull = ::open("/dev/null", O_RDWR);
+                if (devnull >= 0) {
+                    ::dup2(devnull, STDIN_FILENO);
+                    ::dup2(devnull, STDOUT_FILENO);
+                    ::dup2(devnull, STDERR_FILENO);
+                    if (devnull > STDERR_FILENO) {
+                        ::close(devnull);
+                    }
+                }
+                ::execlp("keymy-island", "keymy-island", static_cast<char *>(nullptr));
+                ::_exit(127);
+            }
+            ::_exit(0);
+        } else if (pid > 0) {
+            ::waitpid(pid, nullptr, 0);
+        }
+    });
+}
 
 class KeyMyCandidateWord final : public fcitx::CandidateWord {
 public:
@@ -68,6 +104,7 @@ public:
     void activate(const fcitx::InputMethodEntry &entry,
                   fcitx::InputContextEvent &event) override {
         (void)event;
+        ensure_dynamic_island_running();
         if (handle_) {
             keymy_fcitx5_reload_layouts(handle_);
             keymy_fcitx5_switch_layout(handle_, entry.uniqueName().c_str());

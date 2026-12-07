@@ -55,6 +55,15 @@ if [ -f "${BUNDLE_DIR}/bin/keymy-ibus" ]; then
         "${BUNDLE_DIR}/keymy-settings.desktop" > "${APP_DIR}/keymy-settings.desktop"
     chmod 644 "${APP_DIR}/keymy-settings.desktop"
 
+    if [ -f "${BUNDLE_DIR}/bin/keymy-island" ]; then
+        install -Dm755 "${BUNDLE_DIR}/bin/keymy-island" "${BIN_DIR}/keymy-island"
+    fi
+    if [ -f "${BUNDLE_DIR}/keymy-island.desktop" ]; then
+        sed "s|^Exec=keymy-island|Exec=${BIN_DIR}/keymy-island|" \
+            "${BUNDLE_DIR}/keymy-island.desktop" > "${APP_DIR}/keymy-island.desktop"
+        chmod 644 "${APP_DIR}/keymy-island.desktop"
+    fi
+
     if [ -f "${BUNDLE_DIR}/icons/keyamar-icon.png" ]; then
         install -Dm644 "${BUNDLE_DIR}/icons/keyamar-icon.png" "${ICON_DIR}/256x256/apps/keymy.png"
     fi

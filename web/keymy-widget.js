@@ -9,6 +9,21 @@ let activeInput = null;
 let preeditStart = null;
 let preeditLen = 0;
 let widgetRoot = null;
+let islandRoot = null;
+let islandRestoreBtn = null;
+let islandState = {
+  layout: "avro-phonetic",
+  banglaActive: true,
+  bijoyAnsi: false,
+  autoHide: false,
+  darkUi: true,
+  previewEnabled: true,
+  autocorrectEnabled: true,
+  asciiDigits: false,
+  visible: true,
+  toast: "",
+};
+let islandToastTimer = null;
 let darkMode = false;
 let currentTheme = "light";
 let virtualKeyboardEnabled = false;
@@ -80,6 +95,7 @@ export const KeyMy = {
       try { engine.importVocabJson(savedVocab); } catch {}
     }
     ensureFloatingKeyboard();
+    ensureDynamicIsland();
     return engine;
   },
 
@@ -96,29 +112,40 @@ export const KeyMy = {
   switchLayout(layoutId) {
     if (!engine) return;
     engine.switchLayout(layoutId);
+    islandState.layout = layoutId;
     renderSuggestionBar([]);
+    renderDynamicIsland();
   },
 
   setBijoyAnsiMode(enabled) {
     if (engine) engine.setBijoyAnsiMode(Boolean(enabled));
+    islandState.bijoyAnsi = Boolean(enabled);
+    if (islandState.bijoyAnsi) islandState.layout = "bijoy-classic";
     preeditStart = null;
     preeditLen = 0;
     renderSuggestionBar([]);
+    renderDynamicIsland();
   },
 
   setAsciiDigits(enabled) {
     if (engine) engine.setAsciiDigits(Boolean(enabled));
+    islandState.asciiDigits = Boolean(enabled);
+    renderDynamicIsland();
   },
 
   setEnglishPassthrough(enabled) {
     if (engine) engine.setEnglishPassthrough(Boolean(enabled));
+    islandState.banglaActive = !Boolean(enabled);
     preeditStart = null;
     preeditLen = 0;
     renderSuggestionBar([]);
+    renderDynamicIsland();
   },
 
   setAutocorrectEnabled(enabled) {
     if (engine) engine.setAutocorrectEnabled(Boolean(enabled));
+    islandState.autocorrectEnabled = Boolean(enabled);
+    renderDynamicIsland();
   },
 
   unicodeToBijoy(text) {
@@ -396,6 +423,7 @@ export const KeyMy = {
           replacePreedit(el, res.preedit, false);
           renderSuggestionBar(res.suggestions || []);
         }
+        renderDynamicIsland();
       }
     });
   },
@@ -595,6 +623,281 @@ function ensureFloatingKeyboard() {
   });
 
   document.body.appendChild(widgetRoot);
+}
+
+function islandModeLabel() {
+  if (!islandState.banglaActive) return "English • EN";
+  if (islandState.bijoyAnsi) return "বিজয় ANSI";
+  switch (islandState.layout) {
+    case "bijoy-classic": return "বিজয় • BN";
+    case "unijoy": return "ইউনিজয় • BN";
+    case "probhat": return "প্রভাত • BN";
+    case "national-jatiya": return "জাতীয় • BN";
+    default: return "অভ্র • BN";
+  }
+}
+
+function setIslandToast(msg) {
+  islandState.toast = msg;
+  if (islandToastTimer) clearTimeout(islandToastTimer);
+  islandToastTimer = setTimeout(() => {
+    islandState.toast = "";
+    renderDynamicIsland();
+  }, 3000);
+  renderDynamicIsland();
+}
+
+function notifyIslandSync() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("keymy-island-change", { detail: { ...islandState } })
+    );
+  }
+}
+
+function renderDynamicIsland() {
+  if (!islandRoot) return;
+  islandRoot.classList.toggle("bk-island-light", !islandState.darkUi);
+  islandRoot.classList.toggle("bk-island-autohide", islandState.autoHide);
+  islandRoot.classList.toggle("bk-island-hidden", !islandState.visible);
+  if (islandRestoreBtn) {
+    islandRestoreBtn.classList.toggle("bk-hidden", islandState.visible);
+  }
+
+  const badge = islandRoot.querySelector("#bk-island-badge");
+  if (badge) {
+    badge.textContent = islandModeLabel();
+    badge.classList.toggle("bk-island-badge-en", !islandState.banglaActive);
+  }
+
+  const setBtn = (act, label, active) => {
+    const b = islandRoot.querySelector(`[data-island-act="${act}"]`);
+    if (!b) return;
+    if (label !== null) b.textContent = label;
+    b.classList.toggle("bk-island-pill-active", Boolean(active));
+  };
+
+  setBtn("bangla", islandState.banglaActive ? "Bangla ON" : "English", islandState.banglaActive);
+  setBtn("autohide", islandState.autoHide ? "Auto-Hide: ON" : "Auto-Hide: OFF", islandState.autoHide);
+  setBtn("theme", islandState.darkUi ? "Dark UI" : "Light UI", false);
+  setBtn("avro", null, islandState.layout === "avro-phonetic" && !islandState.bijoyAnsi);
+  setBtn("bijoy", null, islandState.layout === "bijoy-classic" && !islandState.bijoyAnsi);
+  setBtn("bijoy-ansi", null, islandState.bijoyAnsi);
+  setBtn("unijoy", null, islandState.layout === "unijoy" && !islandState.bijoyAnsi);
+  setBtn("probhat", null, islandState.layout === "probhat" && !islandState.bijoyAnsi);
+  setBtn("national", null, islandState.layout === "national-jatiya" && !islandState.bijoyAnsi);
+  setBtn("preview", islandState.previewEnabled ? "Preview: ON" : "Preview: OFF", islandState.previewEnabled);
+  setBtn("autocorrect", islandState.autocorrectEnabled ? "Autocorrect" : "Auto: OFF", islandState.autocorrectEnabled);
+  setBtn("digits", islandState.asciiDigits ? "Digits: 0-9" : "Digits: ০-৯", islandState.asciiDigits);
+
+  const statsEl = islandRoot.querySelector("#bk-island-stats");
+  if (statsEl) {
+    if (islandState.toast) {
+      statsEl.textContent = islandState.toast;
+    } else {
+      const s = engine?.getStats?.() || { words_committed: 0, bangla_chars_committed: 0, autocorrects_applied: 0 };
+      statsEl.textContent =
+        `Words: ${s.words_committed || 0}  |  Bangla chars: ${s.bangla_chars_committed || 0}  |  Autocorrects: ${s.autocorrects_applied || 0}`;
+    }
+  }
+}
+
+async function runIslandTextTool(kind) {
+  if (!engine) return;
+  const target = activeInput || document.querySelector("#bk-textarea, [data-keymy='true']");
+  let text = "";
+  let fromClipboard = false;
+  if (target && target.value.trim()) {
+    const start = target.selectionStart ?? 0;
+    const end = target.selectionEnd ?? 0;
+    text = start !== end ? target.value.slice(start, end) : target.value;
+  } else if (navigator.clipboard?.readText) {
+    try {
+      text = await navigator.clipboard.readText();
+      fromClipboard = true;
+    } catch {}
+  }
+  if (!text.trim()) {
+    setIslandToast("Type or copy Bangla/Bijoy text first");
+    return;
+  }
+  if (kind === "u2b") {
+    const converted = engine.unicodeToBijoy(text);
+    if (!fromClipboard && target) {
+      target.value = converted;
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    try { await navigator.clipboard?.writeText(converted); } catch {}
+    setIslandToast("Converted: Unicode -> Bijoy ANSI");
+  } else if (kind === "b2u") {
+    const converted = engine.bijoyToUnicode(text);
+    if (!fromClipboard && target) {
+      target.value = converted;
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    try { await navigator.clipboard?.writeText(converted); } catch {}
+    setIslandToast("Converted: Bijoy ANSI -> Unicode");
+  } else if (kind === "spell") {
+    const issues = engine.spellCheck(text, 3) || [];
+    if (!issues.length) {
+      setIslandToast("Spell check: all words valid!");
+    } else {
+      const first = issues[0];
+      const sugg = (first.suggestions || []).join(", ") || "—";
+      setIslandToast(`${issues.length} issue(s): '${first.word}' -> ${sugg}`);
+    }
+  }
+}
+
+function ensureDynamicIsland() {
+  if (islandRoot || typeof document === "undefined") return;
+  islandRoot = document.createElement("aside");
+  islandRoot.className = "bk-island";
+  islandRoot.setAttribute("aria-label", "keyAmar Dynamic Island");
+  islandRoot.innerHTML = `
+    <div class="bk-island-notch" aria-hidden="true"></div>
+    <div class="bk-island-compact">
+      <img src="./icon.png" alt="" width="20" height="20" style="border-radius:4px" />
+      <span class="bk-island-brand">keyAmar</span>
+      <span class="bk-island-badge" id="bk-island-badge">অভ্র • BN</span>
+      <span class="bk-island-hint">Hover ▾</span>
+    </div>
+    <div class="bk-island-full">
+      <div class="bk-island-row">
+        <span class="bk-island-title">
+          <img src="./icon.png" alt="" width="18" height="18" style="border-radius:4px" />
+          keyAmar • Bangla Vasha
+        </span>
+        <button type="button" class="bk-island-pill" data-island-act="bangla">Bangla ON</button>
+        <button type="button" class="bk-island-pill" data-island-act="autohide">Auto-Hide: OFF</button>
+        <button type="button" class="bk-island-pill" data-island-act="theme">Dark UI</button>
+        <button type="button" class="bk-island-pill bk-island-pill-min" data-island-act="minimize">–</button>
+      </div>
+      <div class="bk-island-row">
+        <button type="button" class="bk-island-pill" data-island-act="avro">অভ্র Avro</button>
+        <button type="button" class="bk-island-pill" data-island-act="bijoy">বিজয় Uni</button>
+        <button type="button" class="bk-island-pill" data-island-act="bijoy-ansi">বিজয় ANSI</button>
+        <button type="button" class="bk-island-pill" data-island-act="unijoy">ইউনিজয়</button>
+        <button type="button" class="bk-island-pill" data-island-act="probhat">প্রভাত</button>
+        <button type="button" class="bk-island-pill" data-island-act="national">জাতীয়</button>
+      </div>
+      <div class="bk-island-row">
+        <button type="button" class="bk-island-pill" data-island-act="preview">Preview: ON</button>
+        <button type="button" class="bk-island-pill" data-island-act="autocorrect">Autocorrect</button>
+        <button type="button" class="bk-island-pill" data-island-act="digits">Digits: ০-৯</button>
+        <button type="button" class="bk-island-pill" data-island-act="u2b">Uni→Bijoy</button>
+        <button type="button" class="bk-island-pill" data-island-act="b2u">Bijoy→Uni</button>
+        <button type="button" class="bk-island-pill" data-island-act="spell">Spell</button>
+      </div>
+      <div class="bk-island-stats" id="bk-island-stats">Words: 0 | Bangla chars: 0 | Autocorrects: 0</div>
+    </div>
+  `;
+
+  islandRestoreBtn = document.createElement("button");
+  islandRestoreBtn.type = "button";
+  islandRestoreBtn.className = "bk-island-restore bk-hidden";
+  islandRestoreBtn.textContent = "keyAmar Island";
+  islandRestoreBtn.addEventListener("click", () => {
+    islandState.visible = true;
+    renderDynamicIsland();
+  });
+
+  let collapseTimer = null;
+  islandRoot.addEventListener("mouseenter", () => {
+    if (collapseTimer) clearTimeout(collapseTimer);
+    islandRoot.classList.add("bk-island-expanded");
+  });
+  islandRoot.addEventListener("mouseleave", () => {
+    collapseTimer = setTimeout(() => {
+      islandRoot.classList.remove("bk-island-expanded");
+    }, 240);
+  });
+
+  islandRoot.addEventListener("mousedown", (e) => e.preventDefault());
+  islandRoot.querySelector(".bk-island-compact")?.addEventListener("click", () => {
+    islandState.banglaActive = !islandState.banglaActive;
+    KeyMy.setEnglishPassthrough(!islandState.banglaActive);
+    notifyIslandSync();
+  });
+
+  islandRoot.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-island-act]");
+    if (!btn) return;
+    const act = btn.dataset.islandAct;
+    switch (act) {
+      case "bangla":
+        islandState.banglaActive = !islandState.banglaActive;
+        KeyMy.setEnglishPassthrough(!islandState.banglaActive);
+        break;
+      case "autohide":
+        islandState.autoHide = !islandState.autoHide;
+        break;
+      case "theme":
+        islandState.darkUi = !islandState.darkUi;
+        break;
+      case "minimize":
+        islandState.visible = false;
+        islandRoot.classList.remove("bk-island-expanded");
+        break;
+      case "avro":
+        islandState.banglaActive = true;
+        KeyMy.setEnglishPassthrough(false);
+        KeyMy.setBijoyAnsiMode(false);
+        KeyMy.switchLayout("avro-phonetic");
+        break;
+      case "bijoy":
+        islandState.banglaActive = true;
+        KeyMy.setEnglishPassthrough(false);
+        KeyMy.setBijoyAnsiMode(false);
+        KeyMy.switchLayout("bijoy-classic");
+        break;
+      case "bijoy-ansi":
+        islandState.banglaActive = true;
+        KeyMy.setEnglishPassthrough(false);
+        KeyMy.switchLayout("bijoy-classic");
+        KeyMy.setBijoyAnsiMode(!islandState.bijoyAnsi);
+        break;
+      case "unijoy":
+        islandState.banglaActive = true;
+        KeyMy.setEnglishPassthrough(false);
+        KeyMy.setBijoyAnsiMode(false);
+        KeyMy.switchLayout("unijoy");
+        break;
+      case "probhat":
+        islandState.banglaActive = true;
+        KeyMy.setEnglishPassthrough(false);
+        KeyMy.setBijoyAnsiMode(false);
+        KeyMy.switchLayout("probhat");
+        break;
+      case "national":
+        islandState.banglaActive = true;
+        KeyMy.setEnglishPassthrough(false);
+        KeyMy.setBijoyAnsiMode(false);
+        KeyMy.switchLayout("national-jatiya");
+        break;
+      case "preview":
+        islandState.previewEnabled = !islandState.previewEnabled;
+        if (!islandState.previewEnabled) renderSuggestionBar([]);
+        break;
+      case "autocorrect":
+        KeyMy.setAutocorrectEnabled(!islandState.autocorrectEnabled);
+        break;
+      case "digits":
+        KeyMy.setAsciiDigits(!islandState.asciiDigits);
+        break;
+      case "u2b":
+      case "b2u":
+      case "spell":
+        void runIslandTextTool(act);
+        break;
+    }
+    renderDynamicIsland();
+    notifyIslandSync();
+  });
+
+  document.body.appendChild(islandRoot);
+  document.body.appendChild(islandRestoreBtn);
+  renderDynamicIsland();
 }
 
 function showKeyboard(visible) {

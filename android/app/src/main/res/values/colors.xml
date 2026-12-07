@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="kb_background">#ECEFF4</color>
-    <color name="kb_surface_alt">#E2E8F0</color>
-    <color name="kb_key_text">#0F172A</color>
+    <color name="kb_background">#10151B</color>
+    <color name="kb_surface_alt">#1E242B</color>
+    <color name="kb_border">#2D3947</color>
+    <color name="kb_accent">#16A34A</color>
+    <color name="kb_key_text">#F5F8FA</color>
+    <color name="kb_muted_text">#A3ADB8</color>
 </resources>

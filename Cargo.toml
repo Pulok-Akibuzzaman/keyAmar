@@ -5,6 +5,7 @@ members = [
     "crates/keymy-windows",
     "crates/keymy-linux-ibus",
     "crates/keymy-linux-fcitx5",
+    "crates/keymy-linux-island",
     "crates/keymy-android",
     "crates/keymy-apple",
     "crates/keymy-web",

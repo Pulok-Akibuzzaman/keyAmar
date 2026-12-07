@@ -89,7 +89,7 @@ body.bk-theme-high-contrast .bk-pill-active,
   background: var(--bk-bg);
   color: var(--bk-fg);
   margin: 0;
-  padding: 2rem 1.25rem 8rem;
+  padding: 3.6rem 1.25rem 8rem;
 }
 
 .bk-demo-container {
@@ -575,4 +575,231 @@ body.bk-theme-high-contrast .bk-pill-active,
   width: 100%;
   min-height: 115px;
   resize: vertical;
+}
+
+/* =====================================================================
+   keyAmar Dynamic Island (Cross-OS Signature Floating Toolbar)
+   Mirrors Windows/Linux/macOS 318x38 -> 560x154 hover-expand obsidian pill
+   ===================================================================== */
+.bk-island {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 318px;
+  height: 38px;
+  border-radius: 19px;
+  background: #10151b;
+  border: 1px solid #2d3947;
+  color: #f5f8fa;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+  z-index: 2147483647;
+  overflow: hidden;
+  user-select: none;
+  font-family: "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", sans-serif;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              top 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 180ms ease;
+}
+
+.bk-island.bk-island-light {
+  background: #f6f8fa;
+  border-color: #c4ced6;
+  color: #181b1e;
+}
+
+.bk-island.bk-island-autohide:not(.bk-island-expanded) {
+  top: 0;
+  width: 160px;
+  height: 12px;
+  border-radius: 0 0 10px 10px;
+}
+
+.bk-island.bk-island-expanded {
+  width: min(560px, calc(100vw - 16px));
+  height: auto;
+  min-height: 154px;
+  border-radius: 18px;
+  padding: 8px 14px 10px;
+  box-sizing: border-box;
+}
+
+.bk-island.bk-island-hidden {
+  display: none;
+}
+
+.bk-island-notch {
+  display: none;
+  width: 56px;
+  height: 4px;
+  margin: 4px auto;
+  border-radius: 999px;
+  background: #16a34a;
+}
+
+.bk-island.bk-island-autohide:not(.bk-island-expanded) .bk-island-notch {
+  display: block;
+}
+
+.bk-island.bk-island-autohide:not(.bk-island-expanded) .bk-island-compact,
+.bk-island.bk-island-autohide:not(.bk-island-expanded) .bk-island-full {
+  display: none;
+}
+
+.bk-island-compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.bk-island.bk-island-expanded .bk-island-compact {
+  display: none;
+}
+
+.bk-island-full {
+  display: none;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bk-island.bk-island-expanded .bk-island-full {
+  display: flex;
+}
+
+.bk-island-brand {
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.bk-island-badge {
+  flex: 1;
+  text-align: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #16a34a;
+  color: #ffffff;
+  border: 1px solid #2d3947;
+  white-space: nowrap;
+}
+
+.bk-island-badge.bk-island-badge-en {
+  background: #1e242b;
+  color: #f5f8fa;
+}
+
+.bk-island-light .bk-island-badge.bk-island-badge-en {
+  background: #e4e9ed;
+  color: #181b1e;
+  border-color: #c4ced6;
+}
+
+.bk-island-hint {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #1e242b;
+  color: #a3adb8;
+  border: 1px solid #2d3947;
+}
+
+.bk-island-light .bk-island-hint {
+  background: #e4e9ed;
+  color: #585f66;
+  border-color: #c4ced6;
+}
+
+.bk-island-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bk-island-title {
+  font-weight: 700;
+  font-size: 13px;
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bk-island-pill {
+  border: 1px solid #2d3947;
+  background: #1e242b;
+  color: #f5f8fa;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 1;
+  min-width: 60px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bk-island-light .bk-island-pill {
+  background: #e4e9ed;
+  color: #181b1e;
+  border-color: #c4ced6;
+}
+
+.bk-island-pill.bk-island-pill-active {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #16a34a;
+}
+
+.bk-island-light .bk-island-pill.bk-island-pill-active {
+  background: #327d2e;
+  border-color: #327d2e;
+}
+
+.bk-island-pill-min {
+  flex: 0 0 32px;
+  min-width: 32px;
+}
+
+.bk-island-stats {
+  border: 1px solid #2d3947;
+  background: #1e242b;
+  color: #a3adb8;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bk-island-light .bk-island-stats {
+  background: #e4e9ed;
+  color: #585f66;
+  border-color: #c4ced6;
+}
+
+.bk-island-restore {
+  position: fixed;
+  top: 8px;
+  right: 12px;
+  z-index: 2147483647;
+  border-radius: 999px;
+  border: 1px solid #2d3947;
+  background: #10151b;
+  color: #f5f8fa;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
 }

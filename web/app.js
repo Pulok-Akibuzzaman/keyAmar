@@ -77,6 +77,29 @@ vkbToggleBtn.addEventListener("click", () => {
 window.addEventListener("keymy-vkb-change", (e) => {
   syncVkbButton(Boolean(e.detail?.enabled));
 });
+window.addEventListener("keymy-island-change", (e) => {
+  const st = e.detail;
+  if (!st) return;
+  banglaActive = Boolean(st.banglaActive);
+  langToggleBtn.textContent = banglaActive ? "Bangla: On" : "English Mode";
+  langToggleBtn.setAttribute("aria-pressed", String(banglaActive));
+  langToggleBtn.classList.toggle("bk-btn-active", banglaActive);
+
+  asciiDigits = Boolean(st.asciiDigits);
+  digitsToggleBtn.textContent = asciiDigits ? "Digits: ASCII (0-9)" : "Digits: বাংলা (০-৯)";
+  digitsToggleBtn.setAttribute("aria-pressed", String(asciiDigits));
+  digitsToggleBtn.classList.toggle("bk-btn-active", asciiDigits);
+
+  const modeVal = st.bijoyAnsi
+    ? "bijoy-ansi"
+    : st.layout === "bijoy-classic"
+      ? "bijoy-unicode"
+      : st.layout;
+  if (layoutSelect.value !== modeVal) {
+    layoutSelect.value = modeVal;
+    renderLayoutGuide(modeVal);
+  }
+});
 
 // Interactive Layout & Conjunct Guide
 const COMMON_CONJUNCTS = [

@@ -30,6 +30,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "keymy-ibus {} — 100% offline pure-Rust Bangla IBus engine\n\n\
              Usage:\n  \
                keymy-ibus --ibus             Run as IBus component daemon\n  \
+               keymy-ibus --island           Run the floating Dynamic Island toolbar\n  \
                keymy-ibus --setup            Interactive terminal settings editor\n  \
                keymy-ibus --check            Check local IBus socket & Bengali Unicode fonts\n  \
                keymy-ibus --print-config     Show local XDG paths and active settings\n  \
@@ -38,6 +39,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                keymy-ibus --version          Print version\n",
             env!("CARGO_PKG_VERSION")
         );
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--island") {
+        keymy_linux_island::run_dynamic_island()?;
         return Ok(());
     }
     if args.iter().any(|a| a == "--check") {
@@ -75,6 +80,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("bangla_unicode_fonts: {}", detect_bangla_fonts().join(", "));
         println!("{}", toml::to_string_pretty(&settings)?);
         return Ok(());
+    }
+
+    // Auto-launch the Linux Dynamic Island overlay when running under an X11 session.
+    let settings = load_settings();
+    if settings.show_island
+        && std::env::var_os("DISPLAY").is_some()
+        && !keymy_linux_island::send_ipc_command("PING")
+    {
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::process::Command::new(exe)
+                .arg("--island")
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+        }
     }
 
     let address = discover_ibus_address()?;

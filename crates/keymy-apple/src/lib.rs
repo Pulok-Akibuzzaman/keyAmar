@@ -2,7 +2,10 @@
 //!
 //! 100% offline, zero network dependencies, zero telemetry.
 
-use keymy_core::{KeyAction, KeyModifiers, KeyMySession, PrivacyGuard};
+use keymy_core::{
+    bijoy_to_unicode, unicode_to_bijoy, KeyAction, KeyModifiers, KeyMySession, PrivacyGuard,
+    SpellChecker, SuggestionEngine,
+};
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::panic::{self, AssertUnwindSafe};
@@ -10,6 +13,14 @@ use std::ptr;
 
 const _PRIVACY_TOKEN: keymy_core::PrivacyAssertion = PrivacyGuard::assert_offline_build();
 
+/// Session statistics snapshot exported over C-ABI.
+#[repr(C)]
+#[derive(Default)]
+pub struct KeyMyAppleStats {
+    pub words_committed: u64,
+    pub bangla_chars_committed: u64,
+    pub autocorrects_applied: u64,
+}
 /// Opaque session handle owned by Swift (`IMKInputController` / `UIInputViewController`).
 pub struct KeyMyAppleSession {
     session: KeyMySession,
@@ -368,6 +379,124 @@ pub unsafe extern "C" fn keymy_apple_import_vocab_json(
     .unwrap_or(false)
 }
 
+/// Updates session runtime flags (`preview`, `autocorrect`, `ascii_digits`, `english_passthrough`, `bijoy_ansi`).
+///
+/// # Safety
+/// `session` must be null or a valid pointer from [`keymy_apple_create`].
+#[no_mangle]
+pub unsafe extern "C" fn keymy_apple_set_config(
+    session: *mut KeyMyAppleSession,
+    preview_enabled: bool,
+    autocorrect_enabled: bool,
+    ascii_digits: bool,
+    english_passthrough: bool,
+    bijoy_ansi_output: bool,
+) {
+    if session.is_null() {
+        return;
+    }
+    let _ = panic::catch_unwind(AssertUnwindSafe(|| {
+        let cfg = (&mut *session).session.config_mut();
+        cfg.preview_enabled = preview_enabled;
+        cfg.autocorrect_enabled = autocorrect_enabled;
+        cfg.ascii_digits = ascii_digits;
+        cfg.english_passthrough = english_passthrough;
+        cfg.bijoy_ansi_output = bijoy_ansi_output;
+    }));
+}
+
+/// Returns cumulative session stats.
+///
+/// # Safety
+/// `session` must be null or a valid pointer from [`keymy_apple_create`].
+#[no_mangle]
+pub unsafe extern "C" fn keymy_apple_get_stats(
+    session: *mut KeyMyAppleSession,
+) -> KeyMyAppleStats {
+    if session.is_null() {
+        return KeyMyAppleStats::default();
+    }
+    panic::catch_unwind(AssertUnwindSafe(|| {
+        let s = (&*session).session.stats();
+        KeyMyAppleStats {
+            words_committed: s.words_committed,
+            bangla_chars_committed: s.bangla_chars_committed,
+            autocorrects_applied: s.autocorrects_applied,
+        }
+    }))
+    .unwrap_or_default()
+}
+
+/// Converts Unicode Bangla UTF-8 to Bijoy ANSI (caller frees via [`keymy_apple_free_string`]).
+///
+/// # Safety
+/// `text_utf8` must be null or a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn keymy_apple_unicode_to_bijoy(text_utf8: *const c_char) -> *mut c_char {
+    if text_utf8.is_null() {
+        return ptr::null_mut();
+    }
+    panic::catch_unwind(|| {
+        let Ok(text) = CStr::from_ptr(text_utf8).to_str() else {
+            return ptr::null_mut();
+        };
+        to_c_string_nonempty_or_empty(&unicode_to_bijoy(text))
+    })
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Converts Bijoy ANSI UTF-8 to Unicode Bangla (caller frees via [`keymy_apple_free_string`]).
+///
+/// # Safety
+/// `text_utf8` must be null or a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn keymy_apple_bijoy_to_unicode(text_utf8: *const c_char) -> *mut c_char {
+    if text_utf8.is_null() {
+        return ptr::null_mut();
+    }
+    panic::catch_unwind(|| {
+        let Ok(text) = CStr::from_ptr(text_utf8).to_str() else {
+            return ptr::null_mut();
+        };
+        to_c_string_nonempty_or_empty(&bijoy_to_unicode(text))
+    })
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Runs offline spellcheck and returns a human-readable summary string (caller frees via [`keymy_apple_free_string`]).
+///
+/// # Safety
+/// `text_utf8` must be null or a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn keymy_apple_spellcheck_summary(text_utf8: *const c_char) -> *mut c_char {
+    if text_utf8.is_null() {
+        return ptr::null_mut();
+    }
+    panic::catch_unwind(|| {
+        let Ok(text) = CStr::from_ptr(text_utf8).to_str() else {
+            return ptr::null_mut();
+        };
+        let Ok(dict) = SuggestionEngine::bundled() else {
+            return to_c_string_nonempty_or_empty("Dictionary unavailable");
+        };
+        let checker = SpellChecker::new(&dict);
+        let issues = checker.check_text(text, 3);
+        let summary = if issues.is_empty() {
+            "Spell check: all words valid!".to_string()
+        } else {
+            let first = &issues[0];
+            let sugg = if first.suggestions.is_empty() {
+                "—".to_string()
+            } else {
+                first.suggestions.join(", ")
+            };
+            format!("{} issue(s): '{}' -> {}", issues.len(), first.word, sugg)
+        };
+        to_c_string_nonempty_or_empty(&summary)
+    })
+    .unwrap_or(ptr::null_mut())
+}
+
 /// Frees all allocated C strings inside a [`KeyMyAppleResult`].
 ///
 /// # Safety
@@ -439,6 +568,17 @@ mod tests {
             assert!(!vocab_json.is_null());
             assert!(keymy_apple_import_vocab_json(sess, vocab_json));
             keymy_apple_free_string(vocab_json);
+
+            let stats = keymy_apple_get_stats(sess);
+            assert!(stats.words_committed >= 1);
+
+            let uni = CString::new("আমি").unwrap();
+            let bij = keymy_apple_unicode_to_bijoy(uni.as_ptr());
+            assert!(!bij.is_null());
+            let back = keymy_apple_bijoy_to_unicode(bij);
+            assert!(!back.is_null());
+            keymy_apple_free_string(bij);
+            keymy_apple_free_string(back);
 
             keymy_apple_destroy(sess);
         }

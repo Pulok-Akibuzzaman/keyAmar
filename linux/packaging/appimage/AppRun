@@ -37,6 +37,10 @@ register_ibus_user() {
         "$APPDIR/usr/lib/systemd/user/keymy-ibus.service" > "$UNIT_DIR/keymy-ibus.service"
     sed "s|^Exec=keymy-ibus --setup|Exec=${EXEC_BIN} --setup|" \
         "$APPDIR/usr/share/applications/keymy-settings.desktop" > "$APP_DIR/keymy-settings.desktop"
+    if [ -f "$APPDIR/usr/share/applications/keymy-island.desktop" ]; then
+        sed "s|^Exec=keymy-island|Exec=${EXEC_BIN} --island|" \
+            "$APPDIR/usr/share/applications/keymy-island.desktop" > "$APP_DIR/keymy-island.desktop"
+    fi
 
     if [ -f "$APPDIR/usr/share/icons/hicolor/256x256/apps/keymy.png" ]; then
         cp -f "$APPDIR/usr/share/icons/hicolor/256x256/apps/keymy.png" "$ICON_DIR/256x256/apps/keymy.png"
@@ -61,6 +65,7 @@ uninstall_user() {
     rm -f \
         "${XDG_DATA_HOME:-$HOME/.local/share}/ibus/component/keymy.xml" \
         "${XDG_DATA_HOME:-$HOME/.local/share}/applications/keymy-settings.desktop" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/applications/keymy-island.desktop" \
         "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/keymy-ibus.service" \
         "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps/keymy.png" \
         "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/64x64/apps/keymy.png" \
@@ -76,9 +81,15 @@ case "${1:-}" in
     --ibus)
         exec "$KEYMY_BIN" --ibus
         ;;
+    --island)
+        exec "$KEYMY_BIN" --island
+        ;;
     --install)
         ensure_bangla_font
         register_ibus_user
+        if [ -n "${DISPLAY:-}" ]; then
+            nohup "$KEYMY_BIN" --island >/dev/null 2>&1 &
+        fi
         ;;
     --uninstall)
         uninstall_user
@@ -94,7 +105,8 @@ case "${1:-}" in
         echo "keyAmar Linux AppImage — 100% offline Unicode Bangla IBus engine"
         echo ""
         echo "Usage:"
-        echo "  (no args) / --install   Install Bengali Unicode font (if missing) & register IBus engine"
+        echo "  (no args) / --install   Install Bengali Unicode font, register IBus, & open Dynamic Island"
+        echo "  --island                Launch the floating Dynamic Island toolbar"
         echo "  --uninstall             Remove user-local IBus registration"
         echo "  --ibus                  Run as IBus component daemon (called by ibus-daemon)"
         echo "  --setup                 Interactive terminal settings editor"
@@ -106,6 +118,9 @@ case "${1:-}" in
     "")
         ensure_bangla_font
         register_ibus_user
+        if [ -n "${DISPLAY:-}" ]; then
+            nohup "$KEYMY_BIN" --island >/dev/null 2>&1 &
+        fi
         ;;
     *)
         exec "$KEYMY_BIN" "$@"

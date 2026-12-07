@@ -41,7 +41,7 @@ Classic, Unijoy, Probhat, and National (Jatiya) Bangla layouts.
 %autosetup -n keyAmar-%{version}
 
 %build
-cargo build --release --locked -p keymy-linux-ibus -p keymy-linux-fcitx5
+cargo build --release --locked -p keymy-linux-ibus -p keymy-linux-fcitx5 -p keymy-linux-island
 cmake -S linux/fcitx5 -B build-fcitx5 -DCMAKE_INSTALL_PREFIX=%{_prefix}
 cmake --build build-fcitx5 %{?_smp_mflags}
 
@@ -65,6 +65,8 @@ install -Dm644 assets/keyamar-icon.png %{buildroot}%{_datadir}/icons/hicolor/256
 install -Dm644 assets/keyamar-icon-64.png %{buildroot}%{_datadir}/icons/hicolor/64x64/apps/keymy.png
 
 DESTDIR=%{buildroot} cmake --install build-fcitx5
+install -Dm755 target/release/keymy-island %{buildroot}%{_bindir}/keymy-island
+install -Dm644 linux/keymy-island.desktop %{buildroot}%{_datadir}/applications/keymy-island.desktop
 
 %files ibus
 %license LICENSE-MIT LICENSE-APACHE
@@ -80,6 +82,8 @@ DESTDIR=%{buildroot} cmake --install build-fcitx5
 %files -n fcitx5-keymy
 %license LICENSE-MIT LICENSE-APACHE
 %doc README.md PRIVACY.md
+%{_bindir}/keymy-island
+%{_datadir}/applications/keymy-island.desktop
 %{_libdir}/fcitx5/keymy.so
 %{_datadir}/fcitx5/addon/keymy.conf
 %{_datadir}/fcitx5/inputmethod/keymy-avro.conf

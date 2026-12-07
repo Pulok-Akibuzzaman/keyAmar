@@ -1,0 +1,22 @@
+[package]
+name = "keymy-linux-island"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure-Rust Linux X11 Dynamic Island floating toolbar for keyAmar (IBus, Fcitx5, and standalone). Zero network access."
+
+[[bin]]
+name = "keymy-island"
+path = "src/main.rs"
+
+[dependencies]
+keymy-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+x11rb = { version = "0.13", features = ["randr", "shape"] }
+libc = "0.2"
+zbus.workspace = true
+tokio.workspace = true

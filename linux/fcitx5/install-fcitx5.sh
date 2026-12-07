@@ -14,7 +14,7 @@ if ! command -v cargo >/dev/null 2>&1 || ! command -v cmake >/dev/null 2>&1 || !
     exit 1
 fi
 
-cargo build --release -p keymy-linux-fcitx5
+cargo build --release -p keymy-linux-fcitx5 -p keymy-linux-island
 
 PREFIX="${PREFIX:-/usr}"
 ICON_DIR="${PREFIX}/share/icons/hicolor"
@@ -22,6 +22,8 @@ cmake -S linux/fcitx5 -B build/fcitx5 -DCMAKE_INSTALL_PREFIX="${PREFIX}"
 cmake --build build/fcitx5 -j"$(nproc)"
 DESTDIR="${DESTDIR:-}" cmake --install build/fcitx5
 
+install -Dm755 target/release/keymy-island "${DESTDIR:-}${PREFIX}/bin/keymy-island"
+install -Dm644 linux/keymy-island.desktop "${DESTDIR:-}${PREFIX}/share/applications/keymy-island.desktop"
 install -Dm644 assets/keyamar-icon.png "${DESTDIR:-}${ICON_DIR}/256x256/apps/keymy.png"
 install -Dm644 assets/keyamar-icon-64.png "${DESTDIR:-}${ICON_DIR}/64x64/apps/keymy.png"
 

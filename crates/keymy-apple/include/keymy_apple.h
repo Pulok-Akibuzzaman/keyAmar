@@ -20,6 +20,12 @@ typedef struct KeyMyAppleResult {
     size_t selected_index;
 } KeyMyAppleResult;
 
+typedef struct KeyMyAppleStats {
+    uint64_t words_committed;
+    uint64_t bangla_chars_committed;
+    uint64_t autocorrects_applied;
+} KeyMyAppleStats;
+
 KeyMyAppleSession *keymy_apple_create(const char *layout_id_utf8);
 void keymy_apple_destroy(KeyMyAppleSession *session);
 bool keymy_apple_switch_layout(KeyMyAppleSession *session, const char *layout_id_utf8);
@@ -46,6 +52,18 @@ bool keymy_apple_add_macro(
 );
 char *keymy_apple_export_vocab_json(KeyMyAppleSession *session);
 bool keymy_apple_import_vocab_json(KeyMyAppleSession *session, const char *json_utf8);
+void keymy_apple_set_config(
+    KeyMyAppleSession *session,
+    bool preview_enabled,
+    bool autocorrect_enabled,
+    bool ascii_digits,
+    bool english_passthrough,
+    bool bijoy_ansi_output
+);
+KeyMyAppleStats keymy_apple_get_stats(KeyMyAppleSession *session);
+char *keymy_apple_unicode_to_bijoy(const char *text_utf8);
+char *keymy_apple_bijoy_to_unicode(const char *text_utf8);
+char *keymy_apple_spellcheck_summary(const char *text_utf8);
 
 void keymy_apple_free_result(KeyMyAppleResult result);
 void keymy_apple_free_string(char *ptr);

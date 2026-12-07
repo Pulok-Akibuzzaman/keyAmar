@@ -13,7 +13,9 @@ path = "src/main.rs"
 
 [dependencies]
 keymy-core.workspace = true
+keymy-linux-island = { path = "../keymy-linux-island" }
 serde.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 zbus.workspace = true
 tokio.workspace = true

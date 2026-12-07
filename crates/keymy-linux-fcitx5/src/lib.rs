@@ -4,11 +4,13 @@
 //! so an unexpected error never unwinds across FFI or crashes the `fcitx5` daemon.
 
 use keymy_core::{KeyAction, KeyMySession, KeyModifiers, PrivacyGuard};
+use serde::Deserialize;
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::ptr;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const _PRIVACY_TOKEN: keymy_core::PrivacyAssertion = PrivacyGuard::assert_offline_build();
 
@@ -35,6 +37,116 @@ const XK_KP_9: u32 = 0xFFB9;
 /// Opaque handle owned by `keymy::KeyMyEngine` in C++.
 pub struct KeyMyFcitxHandle {
     session: KeyMySession,
+    last_cfg_mtime: Option<SystemTime>,
+    last_cfg_check: Instant,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(default)]
+struct SharedFcitxSettings {
+    preview_enabled: bool,
+    suggestions_enabled: bool,
+    autocorrect_enabled: bool,
+    suffix_enabled: bool,
+    ascii_digits: bool,
+    english_passthrough: bool,
+    bijoy_ansi_output: bool,
+}
+
+impl Default for SharedFcitxSettings {
+    fn default() -> Self {
+        Self {
+            preview_enabled: true,
+            suggestions_enabled: true,
+            autocorrect_enabled: true,
+            suffix_enabled: true,
+            ascii_digits: false,
+            english_passthrough: false,
+            bijoy_ansi_output: false,
+        }
+    }
+}
+
+fn shared_config_dir() -> Option<PathBuf> {
+    if let Ok(xdg) = std::env::var("XDG_CONFIG_HOME") {
+        if !xdg.trim().is_empty() {
+            return Some(PathBuf::from(xdg).join("keymy"));
+        }
+    }
+    let home = std::env::var("HOME").ok()?;
+    if home.trim().is_empty() {
+        return None;
+    }
+    Some(PathBuf::from(home).join(".config").join("keymy"))
+}
+
+fn sync_shared_settings(h: &mut KeyMyFcitxHandle, force: bool) {
+    if cfg!(test) {
+        return;
+    }
+    let now = Instant::now();
+    if !force && now.duration_since(h.last_cfg_check) < Duration::from_millis(150) {
+        return;
+    }
+    h.last_cfg_check = now;
+    let Some(dir) = shared_config_dir() else {
+        return;
+    };
+    let path = dir.join("ibus.toml");
+    let mt = std::fs::metadata(&path).ok().and_then(|m| m.modified().ok());
+    if !force && mt == h.last_cfg_mtime {
+        return;
+    }
+    h.last_cfg_mtime = mt;
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return;
+    };
+    let Ok(s) = toml::from_str::<SharedFcitxSettings>(&raw) else {
+        return;
+    };
+    let cfg = h.session.config_mut();
+    cfg.preview_enabled = s.preview_enabled;
+    cfg.suggestions_enabled = s.suggestions_enabled;
+    cfg.autocorrect_enabled = s.autocorrect_enabled;
+    cfg.suffix_enabled = s.suffix_enabled;
+    cfg.ascii_digits = s.ascii_digits;
+    cfg.english_passthrough = s.english_passthrough;
+    cfg.bijoy_ansi_output = s.bijoy_ansi_output;
+}
+
+fn write_live_state(session: &KeyMySession) {
+    if cfg!(test) {
+        return;
+    }
+    let Some(dir) = shared_config_dir() else {
+        return;
+    };
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let stats = session.stats();
+    let cfg = session.config();
+    let updated_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let payload = serde_json::json!({
+        "backend": "fcitx5",
+        "active_layout": session.active_layout_id(),
+        "bangla_active": !cfg.english_passthrough,
+        "bijoy_ansi_output": cfg.bijoy_ansi_output,
+        "words_committed": stats.words_committed,
+        "bangla_chars_committed": stats.bangla_chars_committed,
+        "autocorrects_applied": stats.autocorrects_applied,
+        "updated_ms": updated_ms,
+    });
+    let dest = dir.join("live_state.json");
+    let tmp = dir.join("live_state.tmp");
+    if let Ok(raw) = serde_json::to_vec(&payload) {
+        if std::fs::write(&tmp, raw).is_ok() {
+            let _ = std::fs::rename(&tmp, dest);
+        }
+    }
 }
 
 /// FFI result returned across the C boundary and freed via [`keymy_fcitx5_free_result`].
@@ -165,7 +277,14 @@ pub unsafe extern "C" fn keymy_fcitx5_create(
                 let _ = session.switch_layout(map_layout_name(name));
             }
         }
-        Some(Box::into_raw(Box::new(KeyMyFcitxHandle { session })))
+        let mut handle = KeyMyFcitxHandle {
+            session,
+            last_cfg_mtime: None,
+            last_cfg_check: Instant::now(),
+        };
+        sync_shared_settings(&mut handle, true);
+        write_live_state(&handle.session);
+        Some(Box::into_raw(Box::new(handle)))
     });
     result.ok().flatten().unwrap_or(ptr::null_mut())
 }
@@ -202,7 +321,10 @@ pub unsafe extern "C" fn keymy_fcitx5_switch_layout(
         let Ok(name) = CStr::from_ptr(layout_id_utf8).to_str() else {
             return false;
         };
-        h.session.switch_layout(map_layout_name(name)).is_ok()
+        let ok = h.session.switch_layout(map_layout_name(name)).is_ok();
+        sync_shared_settings(h, true);
+        write_live_state(&h.session);
+        ok
     }))
     .unwrap_or(false)
 }
@@ -226,6 +348,7 @@ pub unsafe extern "C" fn keymy_fcitx5_process_key(
 
     panic::catch_unwind(AssertUnwindSafe(|| {
         let h = &mut *handle;
+        sync_shared_settings(h, false);
         let mods = KeyModifiers {
             shift,
             ctrl,
@@ -236,6 +359,7 @@ pub unsafe extern "C" fn keymy_fcitx5_process_key(
         if keysym == XK_F9 && !ctrl && !alt {
             let commit = h.session.commit();
             h.session.toggle_english_passthrough();
+            write_live_state(&h.session);
             return KeyMyFfiResult {
                 consumed: true,
                 preedit_utf8: ptr::null_mut(),
@@ -251,6 +375,9 @@ pub unsafe extern "C" fn keymy_fcitx5_process_key(
         }
         if keysym == XK_RETURN || keysym == XK_KP_ENTER {
             let commit = h.session.commit();
+            if commit.is_some() {
+                write_live_state(&h.session);
+            }
             return KeyMyFfiResult {
                 consumed: false,
                 preedit_utf8: ptr::null_mut(),
@@ -297,6 +424,9 @@ pub unsafe extern "C" fn keymy_fcitx5_process_key(
             return KeyMyFfiResult::default();
         };
 
+        if action.commit.is_some() {
+            write_live_state(&h.session);
+        }
         action_to_ffi_result(action)
     }))
     .unwrap_or_default()

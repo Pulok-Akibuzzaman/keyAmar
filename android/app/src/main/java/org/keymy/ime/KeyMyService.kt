@@ -5,6 +5,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import android.widget.Button
 import org.json.JSONObject
 
 /**
@@ -27,7 +28,45 @@ class KeyMyService : InputMethodService() {
     }
 
     override fun onCreateInputView(): View {
-        return layoutInflater.inflate(R.layout.keyboard_view, null)
+        val root = layoutInflater.inflate(R.layout.keyboard_view, null)
+        setupDynamicIsland(root)
+        return root
+    }
+
+    private fun setupDynamicIsland(root: View) {
+        val modePill = root.findViewById<Button>(R.id.island_mode_pill) ?: return
+        val expandBtn = root.findViewById<Button>(R.id.island_expand_btn) ?: return
+        val expandedPanel = root.findViewById<View>(R.id.island_expanded_panel) ?: return
+
+        val labelForLayout: (String) -> String = { layoutId ->
+            when (layoutId) {
+                "bijoy-classic" -> "বিজয় • BN"
+                "unijoy" -> "ইউনিজয় • BN"
+                "probhat" -> "প্রভাত • BN"
+                "national-jatiya" -> "জাতীয় • BN"
+                else -> "অভ্র • BN"
+            }
+        }
+        modePill.text = labelForLayout(vocabStore.getActiveLayout())
+
+        expandBtn.setOnClickListener {
+            val showing = expandedPanel.visibility == View.VISIBLE
+            expandedPanel.visibility = if (showing) View.GONE else View.VISIBLE
+            expandBtn.text = if (showing) "Panel ▾" else "Panel ▴"
+        }
+
+        val bindLayout = { btnId: Int, layoutId: String ->
+            root.findViewById<Button>(btnId)?.setOnClickListener {
+                RustBridge.nativeSwitchLayout(layoutId)
+                vocabStore.setActiveLayout(layoutId)
+                modePill.text = labelForLayout(layoutId)
+            }
+        }
+        bindLayout(R.id.island_layout_avro, "avro-phonetic")
+        bindLayout(R.id.island_layout_bijoy, "bijoy-classic")
+        bindLayout(R.id.island_layout_unijoy, "unijoy")
+        bindLayout(R.id.island_layout_probhat, "probhat")
+        bindLayout(R.id.island_layout_national, "national-jatiya")
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {

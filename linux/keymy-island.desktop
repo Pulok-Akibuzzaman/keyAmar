@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=keyAmar Dynamic Island
+Comment=Floating Bangla keyboard Dynamic Island toolbar (100% offline)
+Exec=keymy-island
+Icon=keymy
+Terminal=false
+Categories=Utility;
+Keywords=bangla;bengali;keyboard;ime;island;

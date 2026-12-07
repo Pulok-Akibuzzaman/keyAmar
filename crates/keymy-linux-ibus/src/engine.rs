@@ -5,12 +5,14 @@
 //! numpad input, and panel properties) with `keymy-core` multi-layout support.
 
 use crate::config::{
-    custom_layouts_dir, load_macros_toml, load_selections_json, load_settings, load_vocab_json,
-    save_selections_json, save_settings, save_vocab_json, IBusSettings,
+    config_mtime, custom_layouts_dir, load_macros_toml, load_selections_json, load_settings,
+    load_vocab_json, save_selections_json, save_settings, save_vocab_json, write_live_state,
+    IBusSettings,
 };
 use crate::ibus_types::{ibus_lookup_table, ibus_prop_list, ibus_text, IBusPropertySpec};
 use keymy_core::{KeyAction, KeyMySession, KeyModifiers, MacroEngine, SessionConfig, ThemeTokens};
 use std::path::Path;
+use std::time::SystemTime;
 use zbus::{fdo, interface, object_server::SignalEmitter, OwnedVariant};
 
 // X11 / IBus modifier bitmasks (from <ibuskeysyms.h> / <ibustypes.h>).
@@ -71,6 +73,7 @@ pub struct KeyMyIBusEngine {
     active_candidates: Vec<String>,
     selected_index: usize,
     selections_dirty: bool,
+    last_cfg_mtime: Option<SystemTime>,
 }
 
 impl KeyMyIBusEngine {
@@ -106,6 +109,7 @@ impl KeyMyIBusEngine {
         }
         hot_reload_custom_layouts(&mut session);
 
+        let last_cfg_mtime = config_mtime();
         Self {
             session,
             settings,
@@ -113,6 +117,7 @@ impl KeyMyIBusEngine {
             active_candidates: Vec::new(),
             selected_index: 0,
             selections_dirty: false,
+            last_cfg_mtime,
         }
     }
 
@@ -235,6 +240,7 @@ impl KeyMyIBusEngine {
         if let Some(commit) = action.commit {
             self.clear_composition_ui(emitter).await;
             self.selections_dirty = true;
+            self.sync_live_state();
             let _ = Self::commit_text(emitter, ibus_text(&commit)).await;
             return;
         }
@@ -285,6 +291,32 @@ impl KeyMyIBusEngine {
         }
     }
 
+    fn sync_from_disk_if_changed(&mut self) {
+        let mt = config_mtime();
+        if mt != self.last_cfg_mtime {
+            self.last_cfg_mtime = mt;
+            let loaded = load_settings();
+            self.settings = loaded;
+            apply_settings_to_session(&mut self.session, &self.settings);
+            self.session.config_mut().english_passthrough = self.settings.english_passthrough;
+            if !self.settings.active_layout.is_empty()
+                && self.settings.active_layout != self.layout_id
+                && self.session.switch_layout(&self.settings.active_layout).is_ok()
+            {
+                self.layout_id = self.settings.active_layout.clone();
+            }
+        }
+    }
+
+    fn sync_live_state(&self) {
+        write_live_state(
+            &self.layout_id,
+            !self.session.config().english_passthrough,
+            self.session.config().bijoy_ansi_output,
+            &self.session.stats(),
+        );
+    }
+
     fn flush_selections_to_disk(&mut self) {
         if self.selections_dirty {
             if let Ok(json) = self.session.export_selections_json() {
@@ -323,17 +355,15 @@ fn hot_reload_custom_layouts(session: &mut KeyMySession) {
 }
 
 fn apply_settings_to_session(session: &mut KeyMySession, settings: &IBusSettings) {
-    let prev = session.config().clone();
     session.set_config(SessionConfig {
         preview_enabled: settings.preview_enabled,
         suggestions_enabled: settings.suggestions_enabled,
         autocorrect_enabled: settings.autocorrect_enabled,
         suffix_enabled: settings.suffix_enabled,
         ascii_digits: settings.ascii_digits,
-        english_passthrough: prev.english_passthrough,
+        english_passthrough: settings.english_passthrough,
         enter_commits_without_newline: settings.enter_commits_without_newline,
-        // Linux desktops always render UTF-8 Unicode Bangla (never legacy Windows SutonnyMJ ANSI).
-        bijoy_ansi_output: false,
+        bijoy_ansi_output: settings.bijoy_ansi_output,
         suggestion_limit: settings.lookup_page_size as usize,
     });
 }
@@ -371,6 +401,8 @@ impl KeyMyIBusEngine {
             return Ok(false);
         }
 
+        self.sync_from_disk_if_changed();
+
         let mods = KeyModifiers {
             shift: (state & IBUS_SHIFT_MASK) != 0,
             ctrl: (state & IBUS_CONTROL_MASK) != 0,
@@ -385,6 +417,10 @@ impl KeyMyIBusEngine {
                 let _ = Self::commit_text(&emitter, ibus_text(&pending)).await;
             }
             self.session.toggle_english_passthrough();
+            self.settings.english_passthrough = self.session.config().english_passthrough;
+            save_settings(&self.settings);
+            self.last_cfg_mtime = config_mtime();
+            self.sync_live_state();
             let props = ibus_prop_list(&self.build_properties());
             let _ = Self::register_properties(&emitter, props).await;
             return Ok(true);
@@ -530,6 +566,8 @@ impl KeyMyIBusEngine {
 
     async fn focus_in(&mut self, #[zbus(signal_emitter)] emitter: SignalEmitter<'_>) -> fdo::Result<()> {
         hot_reload_custom_layouts(&mut self.session);
+        self.sync_from_disk_if_changed();
+        self.sync_live_state();
         let props = ibus_prop_list(&self.build_properties());
         let _ = Self::register_properties(&emitter, props).await;
         Ok(())
@@ -618,12 +656,19 @@ impl KeyMyIBusEngine {
             if self.session.switch_layout(layout).is_ok() {
                 self.layout_id = layout.to_string();
                 self.session.config_mut().english_passthrough = false;
+                self.settings.active_layout = self.layout_id.clone();
+                self.settings.english_passthrough = false;
+                save_settings(&self.settings);
+                self.last_cfg_mtime = config_mtime();
             }
         } else {
             match prop_name.as_str() {
                 "toggle.english_passthrough" => {
                     self.session.reset();
                     self.session.config_mut().english_passthrough = checked;
+                    self.settings.english_passthrough = checked;
+                    save_settings(&self.settings);
+                    self.last_cfg_mtime = config_mtime();
                 }
                 "toggle.preview" => {
                     self.settings.preview_enabled = checked;
@@ -662,17 +707,20 @@ impl KeyMyIBusEngine {
                     save_settings(&self.settings);
                 }
                 "toggle.dark_theme" => {
+                    self.settings.dark_theme = checked;
                     self.settings.theme = if checked {
                         ThemeTokens::dark()
                     } else {
                         ThemeTokens::light()
                     };
                     save_settings(&self.settings);
+                    self.last_cfg_mtime = config_mtime();
                 }
                 _ => {}
             }
         }
 
+        self.sync_live_state();
         let props = ibus_prop_list(&self.build_properties());
         let _ = Self::register_properties(&emitter, props).await;
         Ok(())

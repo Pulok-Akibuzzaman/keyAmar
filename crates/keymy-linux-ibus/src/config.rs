@@ -1,11 +1,12 @@
 //! Local XDG configuration and adaptive selection persistence for `keymy-ibus`.
 //! Strictly local filesystem I/O — zero network calls.
 
-use keymy_core::ThemeTokens;
+use keymy_core::{SessionStats, ThemeTokens};
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs;
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// User preferences for the pure-Rust IBus engine (mirrors and extends `ibus-avro` GSettings).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +23,13 @@ pub struct IBusSettings {
     pub lookup_page_size: u32,
     pub show_candidate_labels: bool,
     pub theme: ThemeTokens,
+    // Shared fields with Linux Dynamic Island (`keymy-island`)
+    pub active_layout: String,
+    pub english_passthrough: bool,
+    pub bijoy_ansi_output: bool,
+    pub dark_theme: bool,
+    pub auto_hide: bool,
+    pub show_island: bool,
 }
 
 impl Default for IBusSettings {
@@ -37,6 +45,12 @@ impl Default for IBusSettings {
             lookup_page_size: 8,
             show_candidate_labels: true,
             theme: ThemeTokens::default(),
+            active_layout: "avro-phonetic".to_string(),
+            english_passthrough: false,
+            bijoy_ansi_output: false,
+            dark_theme: true,
+            auto_hide: false,
+            show_island: true,
         }
     }
 }
@@ -244,7 +258,55 @@ pub fn save_settings(settings: &IBusSettings) {
         }
     }
     if let Ok(serialized) = toml::to_string_pretty(settings) {
-        let _ = fs::write(path, serialized);
+        let tmp = path.with_extension("tmp");
+        if fs::write(&tmp, serialized).is_ok() {
+            let _ = fs::rename(&tmp, path);
+        }
+    }
+}
+
+/// Returns the modification time of `ibus.toml` if present.
+pub fn config_mtime() -> Option<SystemTime> {
+    let path = config_file_path()?;
+    fs::metadata(path).ok()?.modified().ok()
+}
+
+/// Persists live IBus telemetry & mode snapshot for the Dynamic Island overlay.
+pub fn write_live_state(
+    layout_id: &str,
+    bangla_active: bool,
+    bijoy_ansi_output: bool,
+    stats: &SessionStats,
+) {
+    let Some(cfg_path) = config_file_path() else {
+        return;
+    };
+    let Some(parent) = cfg_path.parent() else {
+        return;
+    };
+    if fs::create_dir_all(parent).is_err() {
+        return;
+    }
+    let updated_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let payload = serde_json::json!({
+        "backend": "ibus",
+        "active_layout": layout_id,
+        "bangla_active": bangla_active,
+        "bijoy_ansi_output": bijoy_ansi_output,
+        "words_committed": stats.words_committed,
+        "bangla_chars_committed": stats.bangla_chars_committed,
+        "autocorrects_applied": stats.autocorrects_applied,
+        "updated_ms": updated_ms,
+    });
+    let dest = parent.join("live_state.json");
+    let tmp = parent.join("live_state.tmp");
+    if let Ok(raw) = serde_json::to_vec(&payload) {
+        if fs::write(&tmp, raw).is_ok() {
+            let _ = fs::rename(&tmp, dest);
+        }
     }
 }
 
