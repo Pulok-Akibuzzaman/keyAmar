@@ -9,7 +9,7 @@ pub mod tray;
 
 use clipboard::{handle_selection_request, run_clipboard_tool, ClipboardAtoms, ClipboardTool};
 use keymy_core::PrivacyGuard;
-use render::{build_rounded_mask_bits, IslandFrame, IslandRenderer};
+use render::{build_rounded_mask_bits, IslandFrame, IslandRenderer, RectBox};
 use state::{
     build_expanded_buttons, config_file_path, detect_backend, file_mtime, live_state_file_path,
     load_live_state, load_settings, runtime_socket_path, save_settings, sync_ime_backend,
@@ -21,12 +21,12 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::sync::mpsc;
 use std::time::{Duration, Instant, SystemTime};
 use tray::{spawn_tray_listener, TrayAction};
-use x11rb::connection::Connection;
+use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::randr::ConnectionExt as RandrExt;
 use x11rb::protocol::shape::{ConnectionExt as ShapeExt, SK, SO};
 use x11rb::protocol::xproto::{
     AtomEnum, ChangeWindowAttributesAux, ConfigureWindowAux, ConnectionExt, CreateGCAux,
-    CreateWindowAux, EventMask, ImageFormat, PropMode, StackMode, Window, WindowClass,
+    CreateWindowAux, EventMask, ImageFormat, ImageOrder, PropMode, StackMode, Window, WindowClass,
 };
 use x11rb::protocol::Event;
 use x11rb::rust_connection::RustConnection;
@@ -176,7 +176,10 @@ fn apply_dock_hints(conn: &RustConnection, win: Window) {
 }
 
 fn push_shape_mask(conn: &RustConnection, win: Window, w: i32, h: i32, radius: i32) {
-    let bits = build_rounded_mask_bits(w, h, radius);
+    let setup = conn.setup();
+    let pad_bits = usize::from(setup.bitmap_format_scanline_pad).max(8);
+    let msb_first = setup.bitmap_format_bit_order == ImageOrder::MSB_FIRST;
+    let bits = build_rounded_mask_bits(w, h, radius, pad_bits, msb_first);
     let Ok(pixmap) = conn.generate_id() else {
         return;
     };
@@ -209,7 +212,7 @@ fn push_shape_mask(conn: &RustConnection, win: Window, w: i32, h: i32, radius: i
 
 fn upload_bgra(
     conn: &RustConnection,
-    win: Window,
+    drawable: u32,
     gc: u32,
     depth: u8,
     w: i32,
@@ -219,8 +222,8 @@ fn upload_bgra(
     let w_u16 = w.max(1) as u16;
     let h_u16 = h.max(1) as u16;
     let row_bytes = (w_u16 as usize) * 4;
-    // Chunked PutImage in case X11 max request size is exceeded on large windows.
-    let max_rows = (65536usize / row_bytes.max(1)).max(1).min(h_u16 as usize);
+    let max_req = conn.maximum_request_bytes().saturating_sub(256).max(65536);
+    let max_rows = (max_req / row_bytes.max(1)).max(1).min(h_u16 as usize);
     let mut y = 0usize;
     while y < h_u16 as usize {
         let rows = (h_u16 as usize - y).min(max_rows);
@@ -229,7 +232,7 @@ fn upload_bgra(
         if end <= bgra.len() {
             let _ = conn.put_image(
                 ImageFormat::Z_PIXMAP,
-                win,
+                drawable,
                 gc,
                 w_u16,
                 rows as u16,
@@ -241,6 +244,46 @@ fn upload_bgra(
             );
         }
         y += rows;
+    }
+}
+
+/// Atomically updates the window's backing pixmap, geometry, and rounded shape mask
+/// so resizing during 60 FPS animations produces zero flicker or blank frames.
+fn present_frame_atomic(
+    conn: &RustConnection,
+    win: Window,
+    depth: u8,
+    rect: RectBox,
+    radius: i32,
+    bgra: &[u8],
+    geometry_changed: bool,
+) {
+    let w_u16 = rect.w.max(1) as u16;
+    let h_u16 = rect.h.max(1) as u16;
+    if let (Ok(pixmap), Ok(pgc)) = (conn.generate_id(), conn.generate_id()) {
+        if conn.create_pixmap(depth, pixmap, win, w_u16, h_u16).is_ok() {
+            let _ = conn.create_gc(pgc, pixmap, &CreateGCAux::new());
+            upload_bgra(conn, pixmap, pgc, depth, rect.w, rect.h, bgra);
+            let _ = conn.change_window_attributes(
+                win,
+                &ChangeWindowAttributesAux::new().background_pixmap(pixmap),
+            );
+            if geometry_changed {
+                let _ = conn.configure_window(
+                    win,
+                    &ConfigureWindowAux::new()
+                        .x(rect.x)
+                        .y(rect.y)
+                        .width(rect.w.max(1) as u32)
+                        .height(rect.h.max(1) as u32)
+                        .stack_mode(StackMode::ABOVE),
+                );
+                push_shape_mask(conn, win, rect.w, rect.h, radius);
+            }
+            let _ = conn.clear_area(false, win, 0, 0, 0, 0);
+            let _ = conn.free_gc(pgc);
+            let _ = conn.free_pixmap(pixmap);
+        }
     }
 }
 
@@ -403,14 +446,12 @@ pub fn run_dynamic_island() -> Result<(), Box<dyn std::error::Error>> {
         WindowClass::INPUT_OUTPUT,
         visual,
         &CreateWindowAux::new()
+            .background_pixel(0x0010_151B)
             .override_redirect(1)
-            .event_mask(EventMask::EXPOSURE | EventMask::BUTTON_PRESS),
+            .event_mask(EventMask::BUTTON_PRESS),
     )?;
     apply_dock_hints(&conn, bar_win);
     push_shape_mask(&conn, bar_win, cur_w, cur_h, cur_radius);
-
-    let gc = conn.generate_id()?;
-    conn.create_gc(gc, bar_win, &CreateGCAux::new())?;
 
     // Popup right-click menu window
     let menu_win = conn.generate_id()?;
@@ -430,17 +471,41 @@ pub fn run_dynamic_island() -> Result<(), Box<dyn std::error::Error>> {
         WindowClass::INPUT_OUTPUT,
         visual,
         &CreateWindowAux::new()
+            .background_pixel(0x0010_151B)
             .override_redirect(1)
-            .event_mask(EventMask::EXPOSURE | EventMask::BUTTON_PRESS),
+            .event_mask(EventMask::BUTTON_PRESS),
     )?;
-    let menu_gc = conn.generate_id()?;
-    conn.create_gc(menu_gc, menu_win, &CreateGCAux::new())?;
     let mut menu_open = false;
     let mut menu_rect = (0i32, 0i32, menu_w, menu_h);
 
     let _ = conn.change_window_attributes(
         root,
         &ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY),
+    );
+
+    let init_pixels = renderer.render_island(&IslandFrame {
+        w: cur_w,
+        h: cur_h,
+        expand_progress,
+        visibility_progress,
+        settings: &settings,
+        live: &live_state,
+        backend,
+        toast: None,
+    });
+    present_frame_atomic(
+        &conn,
+        bar_win,
+        depth,
+        RectBox {
+            x: center_x - cur_w / 2,
+            y: cur_y,
+            w: cur_w,
+            h: cur_h,
+        },
+        cur_radius,
+        &init_pixels,
+        true,
     );
 
     if bar_visible {
@@ -454,7 +519,7 @@ pub fn run_dynamic_island() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut owned_clipboard: Option<String> = None;
     let mut toast: Option<(String, Instant)> = None;
-    let mut needs_repaint = true;
+    let mut needs_repaint = false;
     let mut tick_count: u64 = 0;
 
     let open_menu_at = |conn: &RustConnection,
@@ -470,20 +535,23 @@ pub fn run_dynamic_island() -> Result<(), Box<dyn std::error::Error>> {
         let h = 12 + (items.len() as i32) * menu_row_h;
         let mx = px.min((mon.x + mon.width - menu_w - 8).max(mon.x)).max(mon.x);
         let my = py.max(base_top + 4);
-        let _ = conn.configure_window(
-            menu_win,
-            &ConfigureWindowAux::new()
-                .x(mx)
-                .y(my)
-                .width(menu_w as u32)
-                .height(h as u32)
-                .stack_mode(StackMode::ABOVE),
-        );
-        push_shape_mask(conn, menu_win, menu_w, h, 8);
-        let _ = conn.map_window(menu_win);
         let refs: Vec<(&str, bool)> = items.iter().map(|i| (i.label.as_str(), i.checked)).collect();
         let px_buf = renderer.render_menu(menu_w, menu_row_h, &refs, settings.dark_theme);
-        upload_bgra(conn, menu_win, menu_gc, depth, menu_w, h, &px_buf);
+        present_frame_atomic(
+            conn,
+            menu_win,
+            depth,
+            RectBox {
+                x: mx,
+                y: my,
+                w: menu_w,
+                h,
+            },
+            8,
+            &px_buf,
+            true,
+        );
+        let _ = conn.map_window(menu_win);
         let _ = conn.flush();
         *menu_open = true;
         *menu_rect = (mx, my, menu_w, h);
@@ -616,18 +684,6 @@ pub fn run_dynamic_island() -> Result<(), Box<dyn std::error::Error>> {
         // Drain X11 events
         while let Ok(Some(ev)) = conn.poll_for_event() {
             match ev {
-                Event::Expose(ex) => {
-                    if ex.window == bar_win && ex.count == 0 {
-                        needs_repaint = true;
-                    } else if ex.window == menu_win && ex.count == 0 && menu_open {
-                        let items = build_context_menu(&settings, bar_visible);
-                        let refs: Vec<(&str, bool)> =
-                            items.iter().map(|i| (i.label.as_str(), i.checked)).collect();
-                        let px_buf =
-                            renderer.render_menu(menu_w, menu_row_h, &refs, settings.dark_theme);
-                        upload_bgra(&conn, menu_win, menu_gc, depth, menu_w, menu_rect.3, &px_buf);
-                    }
-                }
                 Event::ConfigureNotify(cn) if cn.window == root => {
                     mon = query_primary_monitor(&conn, root, cn.width as i32);
                     center_x = mon.x + mon.width / 2;
@@ -903,26 +959,17 @@ pub fn run_dynamic_island() -> Result<(), Box<dyn std::error::Error>> {
             let radius =
                 (6.0 + 5.0 * visibility_progress + 2.0 * expand_progress).round() as i32;
 
-            if w != cur_w
-                || h != cur_h
-                || y != cur_y
+            let prev_geom = (cur_w, cur_h, cur_y, cur_radius);
+            let geom_changed = w != cur_w || h != cur_h || y != cur_y || radius != cur_radius;
+            let anim_changed = geom_changed
                 || (expand_progress - prev_exp).abs() > 0.001
-                || (visibility_progress - prev_vis).abs() > 0.001
-            {
+                || (visibility_progress - prev_vis).abs() > 0.001;
+
+            if anim_changed {
                 cur_w = w;
                 cur_h = h;
                 cur_y = y;
                 cur_radius = radius;
-                let _ = conn.configure_window(
-                    bar_win,
-                    &ConfigureWindowAux::new()
-                        .x(center_x - cur_w / 2)
-                        .y(cur_y)
-                        .width(cur_w as u32)
-                        .height(cur_h as u32)
-                        .stack_mode(StackMode::ABOVE),
-                );
-                push_shape_mask(&conn, bar_win, cur_w, cur_h, cur_radius);
                 needs_repaint = true;
             }
 
@@ -937,7 +984,20 @@ pub fn run_dynamic_island() -> Result<(), Box<dyn std::error::Error>> {
                     backend,
                     toast: toast.as_ref().map(|(m, _)| m.as_str()),
                 });
-                upload_bgra(&conn, bar_win, gc, depth, cur_w, cur_h, &pixels);
+                present_frame_atomic(
+                    &conn,
+                    bar_win,
+                    depth,
+                    RectBox {
+                        x: center_x - cur_w / 2,
+                        y: cur_y,
+                        w: cur_w,
+                        h: cur_h,
+                    },
+                    cur_radius,
+                    &pixels,
+                    geom_changed || prev_geom != (cur_w, cur_h, cur_y, cur_radius),
+                );
                 needs_repaint = false;
             }
         }

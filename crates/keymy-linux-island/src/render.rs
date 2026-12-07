@@ -705,12 +705,20 @@ impl Drop for IslandRenderer {
     }
 }
 
-/// Builds a 1-bit-per-pixel LSB-first X11 shape mask for rounded corners (`CreateRoundRectRgn` equivalent).
-pub fn build_rounded_mask_bits(w: i32, h: i32, radius: i32) -> Vec<u8> {
+/// Builds a 1-bit-per-pixel X11 shape mask for rounded corners (`CreateRoundRectRgn` equivalent),
+/// padded to X11's `bitmap_scanline_pad` (typically 32 bits = 4 bytes per row).
+pub fn build_rounded_mask_bits(
+    w: i32,
+    h: i32,
+    radius: i32,
+    scanline_pad_bits: usize,
+    msb_first: bool,
+) -> Vec<u8> {
     let w = w.max(1) as usize;
     let h = h.max(1) as usize;
     let r = (radius.max(0) as usize).min(w / 2).min(h / 2);
-    let bytes_per_row = w.div_ceil(8);
+    let pad = scanline_pad_bits.max(8);
+    let bytes_per_row = w.div_ceil(pad) * (pad / 8);
     let mut bits = vec![0u8; bytes_per_row * h];
 
     let r_f = r as f64;
@@ -736,7 +744,8 @@ pub fn build_rounded_mask_bits(w: i32, h: i32, radius: i32) -> Vec<u8> {
                 dx * dx + dy * dy <= r_f * r_f
             };
             if inside {
-                bits[y * bytes_per_row + (x / 8)] |= 1u8 << (x % 8);
+                let bit = if msb_first { 7 - (x % 8) } else { x % 8 };
+                bits[y * bytes_per_row + (x / 8)] |= 1u8 << bit;
             }
         }
     }
@@ -749,11 +758,21 @@ mod tests {
 
     #[test]
     fn rounded_mask_cuts_corners_and_keeps_center() {
-        let bits = build_rounded_mask_bits(32, 32, 10);
+        let bits = build_rounded_mask_bits(32, 32, 10, 32, false);
         // Top-left pixel (0,0) outside rounded corner
         assert_eq!(bits[0] & 1, 0);
         // Center pixel (16,16) inside
-        let bpr = 32usize.div_ceil(8);
+        let bpr = 32usize.div_ceil(32) * 4;
         assert_ne!(bits[16 * bpr + 2] & 1, 0);
+    }
+
+    #[test]
+    fn rounded_mask_pads_odd_widths_to_32bit_scanline() {
+        for w in [160i32, 246, 319, 376, 421, 560] {
+            let bits = build_rounded_mask_bits(w, 38, 12, 32, false);
+            let expected_bpr = (w as usize).div_ceil(32) * 4;
+            assert_eq!(expected_bpr % 4, 0);
+            assert_eq!(bits.len(), expected_bpr * 38);
+        }
     }
 }
