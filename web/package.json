@@ -10,6 +10,7 @@
     "keymy-widget.js",
     "keymy-widget.css",
     "sw.js",
+    "fonts/",
     "pkg/"
   ],
   "keywords": ["bangla", "bengali", "keyboard", "ime", "wasm", "offline", "privacy"],

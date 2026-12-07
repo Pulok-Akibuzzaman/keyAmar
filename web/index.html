@@ -4,33 +4,106 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; img-src 'self' data:;" />
-  <title>keyAmar — Bangla Vasha | All-in-One Offline Bangla Keyboard</title>
+        content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:;" />
+  <meta name="description"
+        content="keyAmar (Bangla Vasha) — 100% offline, zero-telemetry, open-source Bangla keyboard suite in Rust &amp; WebAssembly for Windows, Linux, macOS, Android, and Web." />
+  <title>keyAmar — Bangla Vasha | Offline Privacy-First Bangla Keyboard</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <link rel="icon" type="image/x-icon" href="./favicon.ico" />
   <link rel="stylesheet" href="./keymy-widget.css" />
 </head>
 <body class="bk-page">
   <main class="bk-demo-container">
-    <header class="bk-demo-header">
-      <div class="bk-brand-row">
-        <img class="bk-brand-logo" src="./icon.png" alt="keyAmar icon" width="52" height="52" />
-        <div class="bk-brand-titles">
-          <h1>keyAmar</h1>
-          <span class="bk-slogan">Bangla Vasha • বাংলা ভাষা</span>
+
+    <!-- Modern Hero Banner + World Mission -->
+    <header class="bk-hero">
+      <div class="bk-hero-top">
+        <div class="bk-brand-row">
+          <img class="bk-brand-logo" src="./icon.png" alt="keyAmar icon" width="60" height="60" />
+          <div class="bk-brand-titles">
+            <div class="bk-title-line">
+              <h1>keyAmar</h1>
+              <span class="bk-title-bn" lang="bn">আমার কী • বাংলা ভাষা</span>
+            </div>
+            <span class="bk-slogan">Bangla Vasha • Universal Unicode Bangla Suite</span>
+          </div>
         </div>
-        <span class="bk-privacy-badge">100% Offline • Zero Data Collection</span>
+        <div class="bk-badge-row" aria-label="Architecture guarantees">
+          <span class="bk-privacy-badge">100% Offline</span>
+          <span class="bk-trust-pill">Zero Telemetry</span>
+          <span class="bk-trust-pill">Self-Hosted Unicode Fonts</span>
+          <span class="bk-trust-pill">MIT / Apache-2.0</span>
+        </div>
       </div>
+
       <p class="bk-subtitle">
-        All-in-one offline Bangla suite combining Avro Phonetic, Bijoy Classic (ANSI &amp; Unicode), Probhat, National (Jatiya),
-        offline spellchecker, Unicode ↔ Bijoy converter, and typing speed arena—100% in local WebAssembly.
+        One open-source Rust engine powering <strong>Avro Phonetic</strong>, <strong>Bijoy Classic (Unicode &amp; ANSI)</strong>, <strong>Unijoy</strong>, <strong>Probhat</strong>, and <strong>National (Jatiya)</strong>—with a unified <strong>Dynamic Island</strong> experience across Windows, Linux, macOS, Android, and your browser.
       </p>
-      <p class="bk-quote-banner">
+
+      <blockquote class="bk-quote-banner" lang="bn">
         “আপনার প্রতিটি বাংলা শব্দে বেঁচে থাকুক আমাদের ভাষা — লিখুন দ্রুত, নির্ভয়ে, সম্পূর্ণ ব্যক্তিগতভাবে।”
-      </p>
+      </blockquote>
+
+      <div class="bk-hero-actions">
+        <a class="bk-btn bk-btn-primary" href="#bk-workspace-card">Start Typing Live ↓</a>
+        <a class="bk-btn" href="#bk-mission">Our Goal to the World</a>
+        <a class="bk-btn" href="#bk-downloads">Download for Any OS</a>
+        <a class="bk-btn" href="https://github.com/Pulok-Akibuzzaman/keyAmar" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
+      </div>
     </header>
 
-    <section class="bk-card bk-editor-card">
+    <!-- Our Goal to the World -->
+    <section class="bk-card bk-mission-section" id="bk-mission">
+      <div class="bk-section-head">
+        <span class="bk-eyebrow">OUR GOAL &amp; VISION</span>
+        <h2>Free, Unbroken, Private Bangla for Everyone on Earth</h2>
+        <p class="bk-muted">
+          Your keyboard sees everything you ever write—messages, ideas, passwords, and poetry. We built <strong>keyAmar</strong> so Bangla writers never have to trade privacy, font reliability, or cross-device consistency just to type in their mother tongue.
+        </p>
+      </div>
+
+      <div class="bk-mission-grid">
+        <article class="bk-mission-item">
+          <span class="bk-mission-tag">01 • Unicode Everywhere</span>
+          <h3>Never Broken on Any Device</h3>
+          <p>
+            Every character runs through strict UTF-8 Unicode normalization (<code>U+0980–U+09FF</code>) with smart conjunct editing and bundled open-source <strong>Noto Sans &amp; Serif Bengali</strong> fonts—so Bangla renders crisply even on fresh systems with no local fonts.
+          </p>
+        </article>
+        <article class="bk-mission-item">
+          <span class="bk-mission-tag">02 • Zero-Network Firewall</span>
+          <h3>Privacy Enforced at Compile Time</h3>
+          <p>
+            Zero cloud APIs, zero analytics, zero ads. <code>deny.toml</code> blocks HTTP/TLS crates at compile time, Android ships without <code>INTERNET</code> permission, Linux IBus runs in an <code>AF_UNIX</code>-only sandbox, and this site runs 100% locally in WebAssembly.
+          </p>
+        </article>
+        <article class="bk-mission-item">
+          <span class="bk-mission-tag">03 • Every Layout Unified</span>
+          <h3>Avro, Bijoy, Unijoy, Probhat &amp; Jatiya</h3>
+          <p>
+            Switch effortlessly between phonetic and fixed layouts, convert Unicode ↔ Bijoy ANSI (SutonnyMJ) for legacy DTP publishing, and run offline Bengali spellchecks without leaving the workspace.
+          </p>
+        </article>
+        <article class="bk-mission-item">
+          <span class="bk-mission-tag">04 • Cross-OS Dynamic Island</span>
+          <h3>Identical Experience Across Platforms</h3>
+          <p>
+            Hover the floating <strong>keyAmar Dynamic Island</strong> at the top of your screen on Windows, Linux (IBus &amp; Fcitx5), macOS, Android, or right here on the Web for instant layout switching, stats, and clipboard tools.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Live Bangla Writing Workspace -->
+    <section class="bk-card bk-editor-card" id="bk-workspace-card">
+      <div class="bk-section-head-inline">
+        <div>
+          <span class="bk-eyebrow">LIVE WEBASSEMBLY WORKSPACE</span>
+          <h2>Type Bangla Instantly — 100% Inside Your Browser</h2>
+        </div>
+        <span class="bk-tag">Local WASM Engine</span>
+      </div>
+
       <div class="bk-controls">
         <div class="bk-control-group">
           <label for="bk-layout-select">Mode / Layout</label>
@@ -45,8 +118,8 @@
         </div>
         <div class="bk-control-group">
           <button id="bk-lang-toggle" type="button" class="bk-btn bk-btn-active" aria-pressed="true">Bangla: On</button>
-          <button id="bk-digits-toggle" type="button" class="bk-btn" aria-pressed="false">Digits: বাংলা (০-৯)</button>
-          <button id="bk-guide-toggle" type="button" class="bk-btn" aria-pressed="false">Layout &amp; যুক্তাক্ষর Guide</button>
+          <button id="bk-digits-toggle" type="button" class="bk-btn" aria-pressed="false" lang="bn">Digits: বাংলা (০-৯)</button>
+          <button id="bk-guide-toggle" type="button" class="bk-btn" aria-pressed="false" lang="bn">Layout &amp; যুক্তাক্ষর Guide</button>
           <button id="bk-vkb-toggle" type="button" class="bk-btn" aria-pressed="false">Virtual Keyboard: Off</button>
           <select id="bk-theme-select" aria-label="Theme">
             <option value="light">Theme: Light</option>
@@ -60,26 +133,27 @@
 
       <div id="bk-guide-panel" class="bk-guide-panel bk-hidden">
         <div class="bk-guide-section">
-          <strong>One-Click Conjuncts &amp; Symbols (যুক্তাক্ষর ও চিহ্ন):</strong>
-          <div id="bk-conjunct-bar" class="bk-conjunct-bar"></div>
+          <strong lang="bn">One-Click Conjuncts &amp; Symbols (যুক্তাক্ষর ও চিহ্ন):</strong>
+          <div id="bk-conjunct-bar" class="bk-conjunct-bar" lang="bn"></div>
         </div>
         <div class="bk-guide-section">
           <strong id="bk-keymap-title">Active Layout Guide:</strong>
-          <div id="bk-keymap-grid" class="bk-keymap-grid"></div>
+          <div id="bk-keymap-grid" class="bk-keymap-grid" lang="bn"></div>
         </div>
       </div>
 
       <div class="bk-chips" aria-label="Quick phonetic examples">
         <span class="bk-muted">Quick test (Avro):</span>
-        <button type="button" class="bk-chip" data-sample="ami">ami → আমি</button>
-        <button type="button" class="bk-chip" data-sample="bangla">bangla → বাংলা</button>
-        <button type="button" class="bk-chip" data-sample="kShoma">kShoma → ক্ষমা</button>
-        <button type="button" class="bk-chip" data-sample="desher">desher → দেশের</button>
-        <button type="button" class="bk-chip" data-sample="amar sOnar bangla">amar sOnar bangla</button>
+        <button type="button" class="bk-chip" data-sample="ami" lang="bn">ami → আমি</button>
+        <button type="button" class="bk-chip" data-sample="bangla" lang="bn">bangla → বাংলা</button>
+        <button type="button" class="bk-chip" data-sample="kShoma" lang="bn">kShoma → ক্ষমা</button>
+        <button type="button" class="bk-chip" data-sample="desher" lang="bn">desher → দেশের</button>
+        <button type="button" class="bk-chip" data-sample="amar sOnar bangla" lang="bn">amar sOnar bangla</button>
       </div>
 
       <label for="bk-input" class="bk-label">Quick Single-line Input</label>
-      <input id="bk-input" type="text" data-keymy="true" placeholder="Type 'ami' -> আমি (or press Ctrl+A then Backspace to clear)" />
+      <input id="bk-input" type="text" data-keymy="true" lang="bn"
+             placeholder="Type 'ami' -> আমি (or press Ctrl+A then Backspace to clear)" />
 
       <div class="bk-editor-header">
         <label for="bk-textarea" class="bk-label">Bangla Writing Workspace</label>
@@ -92,20 +166,21 @@
           <button id="bk-clear-btn" type="button" class="bk-btn bk-btn-sm bk-btn-danger">Clear All</button>
         </div>
       </div>
-      <textarea id="bk-textarea" class="bk-textarea-large" rows="8" data-keymy="true"
+      <textarea id="bk-textarea" class="bk-textarea-large" rows="8" data-keymy="true" lang="bn"
                 placeholder="এখানে বাংলা লিখুন... যেমন: 'amar sOnar bangla ami tOmay bhalobashi' — অথবা Ctrl+A চেপে Backspace/Delete দিয়ে সব মুছে ফেলুন।"></textarea>
       <div class="bk-editor-meta">
         <span id="bk-editor-stats" class="bk-muted">Words: 0 • Characters: 0 • Bangla chars: 0</span>
-        <span id="bk-copy-feedback" class="bk-muted">Tip: Ctrl+A + Backspace/Delete deletes everything cleanly</span>
+        <span id="bk-copy-feedback" class="bk-muted">Tip: Hover the Dynamic Island at the top center for instant mode &amp; tool controls</span>
       </div>
-      <div id="bk-spell-results" class="bk-spell-results bk-hidden"></div>
+      <div id="bk-spell-results" class="bk-spell-results bk-hidden" lang="bn"></div>
     </section>
 
+    <!-- Unicode <-> Bijoy ANSI Converter -->
     <section class="bk-card" id="bk-converter-card">
       <div class="bk-arena-top">
         <div>
           <h2>Unicode ↔ Bijoy ANSI Converter <span class="bk-tag">Offline Tool</span></h2>
-          <p class="bk-muted">Convert between standard Unicode Bangla and Bijoy Classic (SutonnyMJ) ANSI encoding instantly.</p>
+          <p class="bk-muted">Convert between standard Unicode Bangla and Bijoy Classic (SutonnyMJ) ANSI encoding instantly—no server upload.</p>
         </div>
         <div class="bk-arena-buttons">
           <button id="bk-conv-u2b" type="button" class="bk-btn bk-btn-sm bk-btn-primary">Unicode → Bijoy</button>
@@ -119,7 +194,7 @@
             <label for="bk-conv-unicode" class="bk-label">Unicode Bangla</label>
             <button id="bk-copy-u-btn" type="button" class="bk-btn bk-btn-sm">Copy Unicode</button>
           </div>
-          <textarea id="bk-conv-unicode" rows="4" placeholder="আমার সোনার বাংলা..."></textarea>
+          <textarea id="bk-conv-unicode" rows="4" lang="bn" placeholder="আমার সোনার বাংলা..."></textarea>
         </div>
         <div class="bk-conv-col">
           <div class="bk-editor-header">
@@ -131,11 +206,12 @@
       </div>
     </section>
 
+    <!-- Bangla Typing Speed Arena -->
     <section class="bk-card bk-arena-card" id="bk-speed-arena">
       <div class="bk-arena-top">
         <div>
           <h2>Bangla Typing Speed Arena <span class="bk-tag">Practice Mode</span></h2>
-          <p class="bk-muted">Test your Bangla typing speed &amp; accuracy live with keyAmar (Monkeytype-style).</p>
+          <p class="bk-muted">Test your Bangla typing speed &amp; accuracy live with keyAmar using crisp Unicode passages.</p>
         </div>
         <div class="bk-mode-pills" role="group" aria-label="Typing test duration">
           <button type="button" class="bk-pill" data-duration="15">15s</button>
@@ -148,7 +224,7 @@
       <div class="bk-arena-toolbar">
         <div class="bk-control-group">
           <label for="bk-prompt-select" class="bk-muted">Prompt:</label>
-          <select id="bk-prompt-select"></select>
+          <select id="bk-prompt-select" lang="bn"></select>
         </div>
         <div class="bk-arena-buttons">
           <button id="bk-toggle-hint" type="button" class="bk-btn bk-btn-sm">Show Phonetic Hint</button>
@@ -157,11 +233,11 @@
         </div>
       </div>
 
-      <div id="bk-arena-prompt" class="bk-arena-prompt" aria-live="polite"></div>
+      <div id="bk-arena-prompt" class="bk-arena-prompt" aria-live="polite" lang="bn"></div>
       <div id="bk-arena-hint" class="bk-arena-hint bk-hidden"></div>
 
       <label for="bk-arena-input" class="bk-label">Type the Bangla passage above here (timer starts on first character)</label>
-      <textarea id="bk-arena-input" class="bk-arena-input" rows="3" data-keymy="true"
+      <textarea id="bk-arena-input" class="bk-arena-input" rows="3" data-keymy="true" lang="bn"
                 placeholder="উপরের বাংলা বাক্যটি এখানে টাইপ করা শুরু করুন..."></textarea>
 
       <div class="bk-stats-grid" aria-label="Typing speed metrics">
@@ -196,26 +272,47 @@
       </div>
     </section>
 
-    <section class="bk-downloads">
-      <h2>Download &amp; Install keyAmar</h2>
+    <!-- Cross-Platform Downloads -->
+    <section class="bk-downloads" id="bk-downloads">
+      <div class="bk-section-head">
+        <span class="bk-eyebrow">AVAILABLE ON EVERY PLATFORM</span>
+        <h2>Download &amp; Install keyAmar Everywhere</h2>
+      </div>
       <div class="bk-download-grid">
         <div class="bk-dl-card">
-          <h3>Windows</h3>
-          <p>Native TSF IME installer (<code>.exe</code>), COM DLL, and zero-install USB portable edition (<code>.zip</code>) with Bijoy ANSI + Avro top bar.</p>
-          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyAmar/releases" target="_blank" rel="noopener noreferrer">Windows Releases</a>
+          <h3>Windows <span class="bk-tag">Dynamic Island</span></h3>
+          <p>Native TSF IME installer (<code>.exe</code>), COM DLL, and zero-install USB portable edition (<code>.zip</code>) with floating Dynamic Island, Bijoy ANSI, and Auto-Hide.</p>
+          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyAmar/releases/latest" target="_blank" rel="noopener noreferrer">Download for Windows</a>
         </div>
         <div class="bk-dl-card">
-          <h3>Linux</h3>
-          <p>Pure-Rust IBus daemon &amp; Fcitx5 addon (<code>.deb</code>, <code>.tar.gz</code>, <code>.rpm</code>, AUR, Flatpak).</p>
-          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyAmar/releases" target="_blank" rel="noopener noreferrer">Linux Releases</a>
+          <h3>Linux <span class="bk-tag">IBus &amp; Fcitx5</span></h3>
+          <p>Pure-Rust IBus daemon, Fcitx5 C++/Rust addon, and native X11 Dynamic Island (<code>.deb</code>, <code>AppImage</code>, <code>.tar.gz</code>, RPM, AUR, Flatpak) with bundled Noto Bengali fonts.</p>
+          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyAmar/releases/latest" target="_blank" rel="noopener noreferrer">Download for Linux</a>
         </div>
         <div class="bk-dl-card">
-          <h3>Android</h3>
-          <p>F-Droid ready APK with zero <code>INTERNET</code> permission.</p>
-          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyAmar/releases" target="_blank" rel="noopener noreferrer">Android APK</a>
+          <h3>macOS &amp; iOS <span class="bk-tag">Apple Silicon</span></h3>
+          <p>Universal XCFramework + InputMethodKit controller with <code>NSPanel</code> Dynamic Island &amp; smart conjunct editing for Mac and iOS keyboards.</p>
+          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyAmar/tree/main/apple" target="_blank" rel="noopener noreferrer">Apple Bridge &amp; Build</a>
+        </div>
+        <div class="bk-dl-card">
+          <h3>Android <span class="bk-tag">Zero INTERNET</span></h3>
+          <p>F-Droid ready offline Android IME with glide typing, smart conjunct backspace, spacebar cursor drag, and local SQLite vocabulary—zero network permissions.</p>
+          <a class="bk-btn bk-btn-primary" href="https://github.com/Pulok-Akibuzzaman/keyAmar/tree/main/android" target="_blank" rel="noopener noreferrer">Android IME Source</a>
         </div>
       </div>
     </section>
+
+    <footer class="bk-footer">
+      <div class="bk-footer-left">
+        <strong>keyAmar — Bangla Vasha</strong>
+        <span class="bk-muted">Built in Rust + WebAssembly • 100% Offline • MIT / Apache-2.0 • Bundled Noto Bengali Fonts (SIL OFL 1.1)</span>
+      </div>
+      <div class="bk-footer-links">
+        <a href="https://github.com/Pulok-Akibuzzaman/keyAmar" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/Pulok-Akibuzzaman/keyAmar/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/Pulok-Akibuzzaman/keyAmar/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy Firewall</a>
+      </div>
+    </footer>
   </main>
 
   <script type="module" src="./app.js"></script>
